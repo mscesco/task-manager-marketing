@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import uuid
 from dataclasses import dataclass
-from datetime import date
+from datetime import UTC, date, datetime
 
 from sqlalchemy import func, update
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -129,7 +129,7 @@ class ProjectService:
             team_id=command.team_id,
         )
         if command.status == ProjectStatus.COMPLETED:
-            project.completed_at = func.now()  # type: ignore[assignment]
+            project.completed_at = datetime.now(UTC)
 
         # workspace_id e injetado pelo BaseRepository.add.
         self._repo.add(project)
@@ -245,7 +245,7 @@ class ProjectService:
 
         if command.status is not None and command.status != project.status:
             if command.status == ProjectStatus.COMPLETED:
-                project.completed_at = func.now()  # type: ignore[assignment]
+                project.completed_at = datetime.now(UTC)
             elif project.status == ProjectStatus.COMPLETED:
                 project.completed_at = None
             project.status = command.status

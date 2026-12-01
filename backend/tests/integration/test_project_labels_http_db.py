@@ -209,3 +209,20 @@ async def test_trocar_so_as_tags_atualiza_o_atualizado_em(db) -> None:
         antes = (await cli.get(url)).json()["updated_at"]
         depois = (await cli.patch(url, json={"tag_ids": [tag["id"]]})).json()["updated_at"]
     assert depois > antes
+
+
+# ------------------------------------------------- status
+
+
+async def test_concluir_projeto_responde_com_completed_at(db) -> None:
+    m = await _setup(db)
+    async with cliente(db, m["ger"]) as cli:
+        r = await cli.patch(f"/api/v1/projects/{m['projeto']}", json={"status": "COMPLETED"})
+        assert r.status_code == 200, r.text
+        assert r.json()["completed_at"]
+        r = await cli.post(
+            "/api/v1/projects",
+            json={"title": "Feito", "team_id": str(m["marketing"]), "status": "COMPLETED"},
+        )
+        assert r.status_code == 201, r.text
+        assert r.json()["completed_at"]
