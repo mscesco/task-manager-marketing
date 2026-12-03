@@ -3,32 +3,55 @@
 // Arrastar a barra move as duas datas; puxar uma ponta muda só ela. Clicar (ou
 // Enter) abre a tarefa, que é o caminho pelo teclado. No celular não abre.
 
-import { useRef, useState, type PointerEvent as EventoDePonteiro } from "react";
+import { useEffect, useRef, useState, type PointerEvent as EventoDePonteiro } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
+import Avatar from "@/components/Avatar";
 import EmptyState from "@/components/EmptyState";
+import { ComPrevia, PreviaDaTarefa } from "@/components/PreviaDaTarefa";
 import { useAvisar } from "@/components/Toasts";
-import { listarDescendentes, updateTask, type ApiError, type Task } from "@/lib/api";
+import { listMembers, listarDescendentes, updateTask, type ApiError, type Task } from "@/lib/api";
 import { dataParaTela } from "@/lib/baseTable";
 import { NOME_DO_MES, inicioDaSemana, rotuloDoDia, somarDias } from "@/lib/baseViews";
-import { deadlineTonePorColuna, type Coluna } from "@/lib/coluna";
-import { aplicarArraste, barraNaJanela, diasEntre, extensao, type ModoDoArraste } from "@/lib/cronograma";
+import { deadlineTonePorColuna, semanticaTerminal, type Coluna } from "@/lib/coluna";
+import {
+  aplicarArraste,
+  barraNaJanela,
+  diasEntre,
+  extensao,
+  fimDeSemana,
+  janelaQueCabe,
+  type ModoDoArraste,
+  type Zoom,
+} from "@/lib/cronograma";
 import { agoraNoWorkspace } from "@/lib/prazo";
 import { DEADLINE_COLOR } from "@/lib/status";
 import { useFaixaDeTela } from "@/lib/useFaixaDeTela";
 
-type Zoom = "semana" | "mes";
-const LARGURA: Record<Zoom, number> = { semana: 40, mes: 14 };
-const DIAS: Record<Zoom, number> = { semana: 28, mes: 91 };
-const ALTURA_DA_LINHA = 34;
-const LARGURA_DOS_TITULOS = 260;
+const ALTURA_DA_LINHA = 40;
+const ALTURA_DA_BARRA = 26;
+const ALTURA_DO_TOPO = 48;
+const CHAVE_DA_LARGURA = "tm_cronograma_titulos";
+const TITULOS = { min: 200, max: 480, padrao: 300 };
 
 type Arraste = { id: string; modo: ModoDoArraste; x0: number; delta: number };
+
+/** A largura dos títulos guardada no navegador, presa entre o mínimo e o máximo. */
+function larguraGuardada(): number {
+  try {
+    const n = Number(localStorage.getItem(CHAVE_DA_LARGURA));
+    if (n) return Math.min(TITULOS.max, Math.max(TITULOS.min, n));
+  } catch {
+    // Sem localStorage: fica no padrão.
+  }
+  return TITULOS.padrao;
+}
 
 export default function CronogramaDeTarefas({
   tarefas,
   colunas,
   onAbrir,
   onAtualizada,
+  nomesDosProjetos,
 }: {
   /** As da tela, já filtradas como no kanban. */
   tarefas: Task[];
@@ -36,6 +59,8 @@ export default function CronogramaDeTarefas({
   onAbrir: (t: Task) => void;
   /** Uma tarefa de `tarefas` salva: a tela atualiza a lista dela. */
   onAtualizada: (t: Task) => void;
+  /** Para a prévia dizer o projeto. */
+  nomesDosProjetos?: ReadonlyMap<string, string>;
 }) {
   const avisar = useAvisar();
   const celular = useFaixaDeTela() === "celular";
@@ -45,8 +70,27 @@ export default function CronogramaDeTarefas({
   const [subtarefas, setSubtarefas] = useState<Task[] | null>(null);
   const [carregando, setCarregando] = useState(false);
   const [arraste, setArraste] = useState<Arraste | null>(null);
+  const [nomes, setNomes] = useState<Map<string, string>>(new Map());
+  const [larguraDosTitulos, setLarguraDosTitulos] = useState(TITULOS.padrao);
+  // A largura da área da linha do tempo; 0 até medir.
+  const [larguraUtil, setLarguraUtil] = useState(0);
+  const area = useRef<HTMLDivElement>(null);
   // Soltar depois de arrastar dispara um clique; ele não deve abrir a tarefa.
   const engolirClique = useRef(false);
+
+  useEffect(() => setLarguraDosTitulos(larguraGuardada()), []);
+  useEffect(() => {
+    listMembers()
+      .then((ms) => setNomes(new Map(ms.map((m) => [m.id, m.name]))))
+      .catch(() => {});
+  }, []);
+  useEffect(() => {
+    const el = area.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(([e]) => setLarguraUtil(Math.floor(e.contentRect.width)));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [celular]);
 
   if (celular) {
     return (
@@ -57,11 +101,12 @@ export default function CronogramaDeTarefas({
     );
   }
 
-  const w = LARGURA[zoom];
-  const dias = DIAS[zoom];
+  // Antes de medir (e no jsdom), a largura de uma tela comum.
+  const { dias, w } = janelaQueCabe(larguraUtil || 1000, zoom);
   const colunaPorId = new Map(colunas.map((c) => [c.id, c]));
   const todas = [...tarefas, ...(subtarefas ?? [])];
   const porId = new Map(todas.map((t) => [t.id, t]));
+  const ctxDaPrevia = { colunaPorId, nomesDasPessoas: nomes, nomesDosProjetos };
 
   // Cada principal seguida das subtarefas dela (pelo `path`), na ordem da tela.
   const linhas: { task: Task; nivel: number }[] = [];
@@ -90,13 +135,16 @@ export default function CronogramaDeTarefas({
     }
   }
 
+  function aplicarSalva(task: Task, salva: Task) {
+    if (tarefas.some((t) => t.id === task.id)) onAtualizada({ ...task, ...salva });
+    else setSubtarefas((s) => s && s.map((x) => (x.id === salva.id ? { ...x, ...salva } : x)));
+  }
+
   async function gravar(task: Task, modo: ModoDoArraste, delta: number) {
     const r = aplicarArraste(task, modo, delta);
     if ("erro" in r) return avisar(r.erro);
     try {
-      const salva = await updateTask(task.id, r);
-      if (tarefas.some((t) => t.id === task.id)) onAtualizada({ ...task, ...salva });
-      else setSubtarefas((s) => s && s.map((x) => (x.id === salva.id ? { ...x, ...salva } : x)));
+      aplicarSalva(task, await updateTask(task.id, r));
     } catch (e) {
       avisar((e as ApiError).message || "Não consegui mudar as datas.");
     }
@@ -104,9 +152,7 @@ export default function CronogramaDeTarefas({
 
   async function soltarSemData(task: Task, dia: string) {
     try {
-      const salva = await updateTask(task.id, { due_date: dia });
-      if (tarefas.some((t) => t.id === task.id)) onAtualizada({ ...task, ...salva });
-      else setSubtarefas((s) => s && s.map((x) => (x.id === salva.id ? { ...x, ...salva } : x)));
+      aplicarSalva(task, await updateTask(task.id, { due_date: dia }));
     } catch (e) {
       avisar((e as ApiError).message || "Não consegui pôr o prazo.");
     }
@@ -140,10 +186,33 @@ export default function CronogramaDeTarefas({
     return "erro" in r ? t : { ...t, ...r };
   }
 
+  function puxarTitulos(e: EventoDePonteiro<HTMLElement>) {
+    const x0 = e.clientX;
+    const l0 = larguraDosTitulos;
+    let ultima = l0;
+    const mexe = (ev: PointerEvent) => {
+      ultima = Math.min(TITULOS.max, Math.max(TITULOS.min, l0 + ev.clientX - x0));
+      setLarguraDosTitulos(ultima);
+    };
+    const larga = () => {
+      window.removeEventListener("pointermove", mexe);
+      window.removeEventListener("pointerup", larga);
+      try {
+        localStorage.setItem(CHAVE_DA_LARGURA, String(ultima));
+      } catch {
+        // Sem localStorage: vale só até recarregar.
+      }
+    };
+    window.addEventListener("pointermove", mexe);
+    window.addEventListener("pointerup", larga);
+  }
+
   // Um rótulo de mês onde ele começa (e no início da janela).
   const meses = diasDaJanela
     .map((d, i) => ({ d, i }))
     .filter(({ d, i }) => i === 0 || d.endsWith("-01"));
+  const curto = (d: string) => `${d.slice(8)}/${d.slice(5, 7)}`;
+  const nomeDe = (id: string) => nomes.get(id) ?? "";
 
   return (
     // Abaixo de 1280 px o painel desce: a linha do tempo precisa da largura.
@@ -191,29 +260,56 @@ export default function CronogramaDeTarefas({
         </div>
 
         <div className="flex overflow-hidden rounded-xl border border-border bg-surface">
-          {/* Títulos: fixos, fora da rolagem. */}
-          <div className="shrink-0 border-r border-border" style={{ width: LARGURA_DOS_TITULOS }}>
-            <div className="border-b border-border" style={{ height: 44 }} />
-            {comData.map(({ task, nivel }) => (
-              <div
-                key={task.id}
-                className="flex items-center border-b border-border text-sm last:border-b-0"
-                style={{ height: ALTURA_DA_LINHA, paddingLeft: 10 + nivel * 16, paddingRight: 8 }}
-              >
-                <button
-                  type="button"
-                  className="min-w-0 cursor-pointer truncate border-none bg-transparent p-0 text-left text-ink hover:underline"
-                  title={task.title}
-                  onClick={() => onAbrir(task)}
+          {/* Títulos: fixos, fora da rolagem; a borda direita arrasta a largura. */}
+          <div className="relative shrink-0 border-r border-border" style={{ width: larguraDosTitulos }}>
+            <div
+              className="flex items-end border-b border-border px-2.5 pb-1.5 text-xs font-semibold text-ink-soft"
+              style={{ height: ALTURA_DO_TOPO }}
+            >
+              Tarefa
+            </div>
+            {comData.map(({ task, nivel }) => {
+              const coluna = colunaPorId.get(task.column_id);
+              const [primeira, ...outras] = task.assignee_ids ?? [];
+              return (
+                <div
+                  key={task.id}
+                  className="flex items-center gap-2 border-b border-border text-[13px] last:border-b-0"
+                  style={{ height: ALTURA_DA_LINHA, paddingLeft: 10 + nivel * 16, paddingRight: 10 }}
                 >
-                  {task.title}
-                </button>
-              </div>
-            ))}
+                  <span aria-hidden className="size-2 shrink-0 rounded-full" style={{ background: coluna?.color ?? "var(--border)" }} />
+                  <button
+                    type="button"
+                    className="min-w-0 flex-1 cursor-pointer truncate border-none bg-transparent p-0 text-left text-ink hover:underline"
+                    title={task.title}
+                    onClick={() => onAbrir(task)}
+                  >
+                    {task.title}
+                  </button>
+                  {task.due_date && <span className="shrink-0 text-[11.5px] text-ink-faint">{curto(task.due_date)}</span>}
+                  {primeira && (
+                    <span aria-hidden className="flex shrink-0 items-center">
+                      <Avatar id={primeira} name={nomeDe(primeira)} size="xs" />
+                      {outras.length > 0 && <span className="ml-0.5 text-[10.5px] text-ink-faint">+{outras.length}</span>}
+                    </span>
+                  )}
+                </div>
+              );
+            })}
+            <div
+              role="separator"
+              aria-orientation="vertical"
+              aria-label="Largura da coluna de tarefas"
+              className="absolute inset-y-0 -right-1 z-[2] w-2 cursor-col-resize hover:bg-accent/30"
+              onPointerDown={(e) => {
+                e.preventDefault();
+                puxarTitulos(e);
+              }}
+            />
           </div>
 
-          {/* A linha do tempo rola de lado. */}
-          <div className="min-w-0 flex-1 overflow-x-auto">
+          {/* A linha do tempo rola de lado só quando a tela é estreita demais. */}
+          <div ref={area} className="min-w-0 flex-1 overflow-x-auto">
             <div
               className="relative"
               style={{ width: dias * w }}
@@ -226,11 +322,23 @@ export default function CronogramaDeTarefas({
                 if (task && i >= 0 && i < dias) soltarSemData(task, diasDaJanela[i]);
               }}
             >
-              <div className="relative border-b border-border" style={{ height: 44 }}>
+              {/* Fins de semana sombreados, por baixo de tudo; nos meses, listras finas demais. */}
+              {diasDaJanela.map((d, i) =>
+                zoom === "semana" && fimDeSemana(d) ? (
+                  <div
+                    key={`fds-${d}`}
+                    aria-hidden
+                    className="pointer-events-none absolute bottom-0 bg-surface-2/70"
+                    style={{ left: i * w, width: w, top: ALTURA_DO_TOPO }}
+                  />
+                ) : null,
+              )}
+
+              <div className="relative border-b border-border" style={{ height: ALTURA_DO_TOPO }}>
                 {meses.map(({ d, i }) => (
                   <span
                     key={d}
-                    className="absolute top-1 whitespace-nowrap text-xs font-semibold text-ink-soft"
+                    className="absolute top-1.5 whitespace-nowrap text-xs font-semibold text-ink-soft"
                     style={{ left: i * w + 4 }}
                   >
                     {NOME_DO_MES[Number(d.slice(5, 7)) - 1]}
@@ -240,8 +348,15 @@ export default function CronogramaDeTarefas({
                   zoom === "semana" || diasEntre(inicioDaSemana(d), d) === 0 ? (
                     <span
                       key={d}
-                      className={`absolute bottom-1 text-[11px] ${d === hoje ? "font-bold text-accent" : "text-ink-faint"}`}
-                      style={{ left: i * w, width: zoom === "semana" ? w : undefined, textAlign: zoom === "semana" ? "center" : "left", paddingLeft: zoom === "semana" ? 0 : 2 }}
+                      className={`absolute bottom-1.5 text-[11px] ${
+                        d === hoje ? "font-bold text-accent" : fimDeSemana(d) ? "text-ink-faint/70" : "text-ink-faint"
+                      }`}
+                      style={{
+                        left: i * w,
+                        width: zoom === "semana" ? w : undefined,
+                        textAlign: zoom === "semana" ? "center" : "left",
+                        paddingLeft: zoom === "semana" ? 0 : 2,
+                      }}
                     >
                       {zoom === "semana" ? Number(d.slice(8)) : rotuloDoDia(d)}
                     </span>
@@ -250,70 +365,120 @@ export default function CronogramaDeTarefas({
               </div>
 
               {posHoje >= 0 && posHoje < dias && (
-                <div
-                  aria-hidden
-                  className="pointer-events-none absolute bottom-0 z-[1] w-px bg-accent"
-                  style={{ left: posHoje * w + w / 2, top: 44 }}
-                />
+                <>
+                  <span
+                    className="pointer-events-none absolute z-[2] -translate-x-1/2 rounded-full bg-accent px-1.5 text-[10.5px] font-semibold leading-4 text-white"
+                    style={{ left: posHoje * w + w / 2, top: ALTURA_DO_TOPO - 9 }}
+                  >
+                    Hoje
+                  </span>
+                  <div
+                    aria-hidden
+                    className="pointer-events-none absolute bottom-0 z-[1] w-px bg-accent"
+                    style={{ left: posHoje * w + w / 2, top: ALTURA_DO_TOPO }}
+                  />
+                </>
               )}
 
               {comData.map(({ task }) => {
                 const t = datasDe(task);
                 const b = barraNaJanela(t, inicio, dias);
                 const coluna = colunaPorId.get(task.column_id);
+                const cor = coluna?.color ?? "var(--accent)";
                 const tom = coluna ? deadlineTonePorColuna(coluna, t.due_date, task.is_archived, task.due_time) : null;
                 const e = extensao(t)!;
                 const rotulo = e.marco
                   ? `${task.title}, ${dataParaTela(e.de)}`
                   : `${task.title}, de ${dataParaTela(e.de)} a ${dataParaTela(e.ate)}`;
+                const largura = b ? (b.marco ? 16 : (b.ultima - b.primeira + 1) * w - 4) : 0;
+                // Cabe o título dentro? Estimativa de ~6,5 px por letra mais o avatar.
+                const dentro = !!b && !b.marco && largura >= task.title.length * 6.5 + 34;
+                const progresso =
+                  (task.subtask_total ?? 0) > 0 ? (task.subtask_done ?? 0) / (task.subtask_total ?? 1) : 0;
+                const encerrada = (coluna && semanticaTerminal(coluna.semantic)) || task.is_archived;
+                const primeira = task.assignee_ids?.[0];
                 return (
                   <div key={task.id} className="relative border-b border-border last:border-b-0" style={{ height: ALTURA_DA_LINHA }}>
                     {b && (
-                      <button
-                        type="button"
-                        aria-label={rotulo}
-                        title={rotulo}
-                        className="absolute top-[7px] flex cursor-grab items-center border-none p-0 active:cursor-grabbing"
-                        style={{
-                          left: b.primeira * w + (b.marco ? w / 2 - 8 : 2),
-                          width: b.marco ? 16 : (b.ultima - b.primeira + 1) * w - 4,
-                          height: 20,
-                          background: coluna?.color ?? "var(--accent)",
-                          borderRadius: b.marco ? 4 : 6,
-                          transform: b.marco ? "rotate(45deg) scale(0.8)" : undefined,
-                          opacity: task.is_archived ? 0.5 : 1,
-                          outline: tom ? `2px solid ${DEADLINE_COLOR[tom]}` : undefined,
-                          outlineOffset: 1,
-                          touchAction: "none",
-                        }}
-                        onPointerDown={(ev) => comecar(ev, task.id, "mover")}
-                        onPointerMove={mover}
-                        onPointerUp={soltar}
-                        onPointerCancel={() => setArraste(null)}
-                        onClick={() => {
-                          if (engolirClique.current) {
-                            engolirClique.current = false;
-                            return;
-                          }
-                          onAbrir(task);
-                        }}
+                      <ComPrevia previa={<PreviaDaTarefa task={task} ctx={ctxDaPrevia} />}>
+                        {(g) => (
+                          <button
+                            ref={g.ref}
+                            type="button"
+                            aria-label={rotulo}
+                            className="absolute flex cursor-grab items-center overflow-hidden border p-0 text-left active:cursor-grabbing"
+                            style={{
+                              top: (ALTURA_DA_LINHA - ALTURA_DA_BARRA) / 2 + (b.marco ? 5 : 0),
+                              left: b.primeira * w + (b.marco ? w / 2 - 8 : 2),
+                              width: largura,
+                              height: b.marco ? 16 : ALTURA_DA_BARRA,
+                              // Tinta clara da cor da coluna; o progresso é a parte mais forte.
+                              background: b.marco
+                                ? cor
+                                : `linear-gradient(to right, color-mix(in srgb, ${cor} 55%, var(--surface)) ${progresso * 100}%, color-mix(in srgb, ${cor} 22%, var(--surface)) ${progresso * 100}%)`,
+                              borderColor: cor,
+                              borderRadius: b.marco ? 3 : 7,
+                              transform: b.marco ? "rotate(45deg)" : undefined,
+                              opacity: encerrada ? 0.55 : 1,
+                              outline: tom ? `2px solid ${DEADLINE_COLOR[tom]}` : undefined,
+                              outlineOffset: 1,
+                              touchAction: "none",
+                            }}
+                            onPointerEnter={g.onPointerEnter}
+                            onPointerLeave={g.onPointerLeave}
+                            onFocus={g.onFocus}
+                            onBlur={g.onBlur}
+                            onPointerDown={(ev) => {
+                              g.onPointerDown();
+                              comecar(ev, task.id, "mover");
+                            }}
+                            onPointerMove={mover}
+                            onPointerUp={soltar}
+                            onPointerCancel={() => setArraste(null)}
+                            onClick={() => {
+                              if (engolirClique.current) {
+                                engolirClique.current = false;
+                                return;
+                              }
+                              onAbrir(task);
+                            }}
+                          >
+                            {!b.marco && !b.corteEsq && task.start_date && (
+                              <span
+                                aria-hidden
+                                className="h-full w-2 shrink-0 cursor-ew-resize"
+                                onPointerDown={(ev) => comecar(ev, task.id, "inicio")}
+                              />
+                            )}
+                            <span aria-hidden className="min-w-0 flex-1 truncate px-1 text-[12px] font-medium text-ink">
+                              {dentro ? task.title : ""}
+                            </span>
+                            {dentro && primeira && (
+                              <span aria-hidden className="mr-1 shrink-0">
+                                <Avatar id={primeira} name={nomeDe(primeira)} size="xs" />
+                              </span>
+                            )}
+                            {!b.marco && !b.corteDir && task.due_date && (
+                              <span
+                                aria-hidden
+                                className="h-full w-2 shrink-0 cursor-ew-resize"
+                                onPointerDown={(ev) => comecar(ev, task.id, "fim")}
+                              />
+                            )}
+                          </button>
+                        )}
+                      </ComPrevia>
+                    )}
+                    {/* Barra curta e marco: o título ao lado, fora da barra. */}
+                    {b && !dentro && (
+                      <span
+                        aria-hidden
+                        className="pointer-events-none absolute flex items-center gap-1 whitespace-nowrap text-[12px] text-ink-soft"
+                        style={{ left: b.primeira * w + (b.marco ? w / 2 + 14 : largura + 8), top: 0, height: ALTURA_DA_LINHA }}
                       >
-                        {!b.marco && !b.corteEsq && task.start_date && (
-                          <span
-                            aria-hidden
-                            className="h-full w-2 shrink-0 cursor-ew-resize"
-                            onPointerDown={(ev) => comecar(ev, task.id, "inicio")}
-                          />
-                        )}
-                        <span className="flex-1" />
-                        {!b.marco && !b.corteDir && task.due_date && (
-                          <span
-                            aria-hidden
-                            className="h-full w-2 shrink-0 cursor-ew-resize"
-                            onPointerDown={(ev) => comecar(ev, task.id, "fim")}
-                          />
-                        )}
-                      </button>
+                        {primeira && <Avatar id={primeira} name={nomeDe(primeira)} size="xs" />}
+                        {task.title}
+                      </span>
                     )}
                   </div>
                 );
@@ -345,7 +510,7 @@ export default function CronogramaDeTarefas({
               key={task.id}
               draggable
               onDragStart={(ev) => ev.dataTransfer.setData("text/plain", task.id)}
-              className="truncate rounded-sm bg-accent-soft px-1 text-xs text-ink"
+              className="truncate rounded-md border border-border bg-surface px-1.5 py-1 text-[12.5px] text-ink"
               title={task.title}
             >
               <button

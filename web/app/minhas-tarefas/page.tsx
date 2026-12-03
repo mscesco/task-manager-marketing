@@ -998,6 +998,7 @@ function Minhas() {
               colunas={[...(indice?.values() ?? [])].map((o) => o.coluna)}
               onAbrir={abrirDetalhe}
               onAtualizada={aoUpsert}
+              nomesDosProjetos={projectNames}
             />
           ) : vista === "calendario" ? (
             <CalendarioDeTarefas

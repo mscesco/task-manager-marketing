@@ -1450,6 +1450,7 @@ export default function Board({
           colunas={colunas}
           onAbrir={abrirDetalhe}
           onAtualizada={aoUpsert}
+          nomesDosProjetos={projectNames}
         />
       ) : vista === "calendario" ? (
         <CalendarioDeTarefas

@@ -2,7 +2,7 @@
 // Dias são "AAAA-MM-DD", sem `Date`.
 
 import { dataParaTela } from "@/lib/baseTable";
-import { diasDesdeEpoca, somarDias } from "@/lib/baseViews";
+import { diaDaSemana, diasDesdeEpoca, somarDias } from "@/lib/baseViews";
 
 /** Quantos dias de `de` até `ate` (negativo se `ate` vem antes). */
 export function diasEntre(de: string, ate: string): number {
@@ -71,4 +71,22 @@ export function aplicarArraste(
     return { erro: `O prazo não pode ficar antes do início (${dataParaTela(t.start_date)}).` };
   }
   return { start_date: t.start_date, due_date: novo };
+}
+
+export type Zoom = "semana" | "mes";
+const ALVO: Record<Zoom, number> = { semana: 36, mes: 12 };
+const MINIMO: Record<Zoom, number> = { semana: 28, mes: 84 };
+
+/**
+ * Quantos dias a janela mostra e quantos px cada um ocupa, para encher `largura`.
+ * Nunca menos que 4 semanas (ou 12, nos meses); tela estreita demais rola de lado.
+ */
+export function janelaQueCabe(largura: number, zoom: Zoom): { dias: number; w: number } {
+  const dias = Math.max(MINIMO[zoom], Math.floor(largura / ALVO[zoom]));
+  return { dias, w: Math.max(largura / dias, ALVO[zoom] * 0.75) };
+}
+
+export function fimDeSemana(d: string): boolean {
+  const dow = diaDaSemana(Number(d.slice(0, 4)), Number(d.slice(5, 7)), Number(d.slice(8)));
+  return dow === 0 || dow === 6;
 }

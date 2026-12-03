@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { aplicarArraste, barraNaJanela, diasEntre, extensao } from "@/lib/cronograma";
+import { aplicarArraste, barraNaJanela, diasEntre, extensao, fimDeSemana, janelaQueCabe } from "@/lib/cronograma";
 
 const t = (start_date: string | null, due_date: string | null) => ({ start_date, due_date });
 
@@ -53,5 +53,17 @@ describe("aplicarArraste", () => {
     expect(aplicarArraste(t("2026-12-01", "2026-12-03"), "inicio", 3)).toEqual({
       erro: "O início não pode passar do prazo (03/12/2026).",
     });
+  });
+});
+
+describe("janelaQueCabe", () => {
+  it("enche a largura e respeita o mínimo", () => {
+    expect(janelaQueCabe(1440, "semana")).toEqual({ dias: 40, w: 36 });
+    // Estreita: fica nas 4 semanas e os dias encolhem até o piso (rola de lado).
+    expect(janelaQueCabe(600, "semana")).toEqual({ dias: 28, w: 27 });
+    expect(janelaQueCabe(1200, "mes").dias).toBe(100);
+  });
+  it("sábado e domingo", () => {
+    expect([fimDeSemana("2026-12-05"), fimDeSemana("2026-12-06"), fimDeSemana("2026-12-07")]).toEqual([true, true, false]);
   });
 });
