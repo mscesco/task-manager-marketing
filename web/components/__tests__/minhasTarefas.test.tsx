@@ -413,8 +413,8 @@ describe("minhas-tarefas -- fiacao da tela", () => {
 describe("minhas-tarefas -- o kanban le colunas da API", () => {
   async function abrirQuadro() {
     render(<MinhasTarefasPage />);
-    await screen.findByRole("button", { name: "Quadro" });
-    fireEvent.click(screen.getByRole("button", { name: "Quadro" }));
+    await screen.findByRole("button", { name: "Kanban" });
+    fireEvent.click(screen.getByRole("button", { name: "Kanban" }));
   }
 
   it("as colunas do kanban tem o NOME que veio da API", async () => {
@@ -520,8 +520,8 @@ describe("minhas-tarefas -- tarefa de outro quadro", () => {
     montarApi([tarefaAvulsa()]);
 
     render(<MinhasTarefasPage />);
-    await screen.findByRole("button", { name: "Quadro" });
-    fireEvent.click(screen.getByRole("button", { name: "Quadro" }));
+    await screen.findByRole("button", { name: "Kanban" });
+    fireEvent.click(screen.getByRole("button", { name: "Kanban" }));
 
     expect(await screen.findByText("Tarefa do Campanhas")).toBeTruthy();
     expect(screen.queryByText(/coluna que não é deste quadro/i)).toBeNull();
@@ -536,8 +536,8 @@ describe("minhas-tarefas -- tarefa de outro quadro", () => {
     ]);
 
     render(<MinhasTarefasPage />);
-    await screen.findByRole("button", { name: "Quadro" });
-    fireEvent.click(screen.getByRole("button", { name: "Quadro" }));
+    await screen.findByRole("button", { name: "Kanban" });
+    fireEvent.click(screen.getByRole("button", { name: "Kanban" }));
     await screen.findByText("Tarefa do geral");
 
     // A de outro quadro tem tag; o cabecalho "Em Andamento" continua UNICO.
@@ -580,7 +580,7 @@ describe("Minhas tarefas -- vazia, a barra continua", () => {
     render(<MinhasTarefasPage />);
     // O toggle mora na mesma barra que o seletor de time: se ele está aqui, a
     // barra sobreviveu ao vazio.
-    expect(await screen.findByRole("button", { name: "Quadro" })).toBeTruthy();
+    expect(await screen.findByRole("button", { name: "Kanban" })).toBeTruthy();
   });
 
   it("e o vazio diz de QUAL time, em vez de \"você está em dia\"", async () => {

@@ -341,6 +341,14 @@ export async function listTasks(params: {
 // ---- Filhas diretas de uma tarefa (o `TaskDetail` busca as próprias).
 // `include_archived: true` sempre: o aviso de exclusão conta todas (a cascata leva arquivadas); a checklist filtra.
 // Pagina até o fim (`size=100` é o teto do backend).
+/** As subtarefas de `tarefas`, em todos os níveis (só desce em quem tem filha). */
+export async function listarDescendentes(tarefas: readonly Task[]): Promise<Task[]> {
+  const comFilhas = tarefas.filter((t) => (t.subtask_total ?? 0) > 0);
+  if (comFilhas.length === 0) return [];
+  const filhas = (await Promise.all(comFilhas.map((t) => listarFilhas(t.id)))).flat();
+  return [...filhas, ...(await listarDescendentes(filhas))];
+}
+
 export async function listarFilhas(parentTaskId: string): Promise<Task[]> {
   const pageSize = 100;
   const primeira = await listTasks({

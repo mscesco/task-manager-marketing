@@ -84,6 +84,13 @@ import { Esqueleto } from "@/components/Loading";
 import { useEntrada } from "@/components/Entrada";
 import PageTitle from "@/components/PageTitle";
 import { useAvisar } from "@/components/Toasts";
+import TrocaDeVista from "@/components/TrocaDeVista";
+import ListaDeTarefas from "@/components/ListaDeTarefas";
+import CalendarioDeTarefas from "@/components/CalendarioDeTarefas";
+import CronogramaDeTarefas from "@/components/CronogramaDeTarefas";
+import { useVistaGuardada, type Vista } from "@/lib/vista";
+
+const VISTAS_DO_QUADRO: readonly Vista[] = ["kanban", "lista", "calendario", "cronograma"];
 
 type FiltroPrazo = "todos" | "atrasadas" | "em-dia";
 
@@ -188,6 +195,11 @@ export default function Board({
   const [activeId, setActiveId] = useState<string | null>(null);
   const avisar = useAvisar();
   const [mostrarArquivadas, setMostrarArquivadas] = useState(false);
+  // Uma escolha por tela: projeto, quadro avulso, lente de subtime ou quadro geral.
+  const [vistaEscolhida, setVista] = useVistaGuardada(
+    projectId ? `projeto:${projectId}` : boardId ? `quadro:${boardId}` : subteamId ? `subtime:${subteamId}` : `geral:${rootTeamId ?? ""}`,
+    VISTAS_DO_QUADRO,
+  );
   // Filtros client-side: filtram em memória, sem bater na API.
   const [busca, setBusca] = useState("");
   const [prazo, setPrazo] = useState<FiltroPrazo>("todos");
@@ -1026,6 +1038,8 @@ export default function Board({
   }
 
   const focado = detalhe ? tasks.find((t) => t.id === detalhe.id) ?? detalhe : null;
+  // Editar colunas exige vê-las: no modo de edição é sempre o kanban.
+  const vista: Vista = modoEdicao ? "kanban" : vistaEscolhida;
 
   return (
     <div>
@@ -1082,6 +1096,7 @@ export default function Board({
             {temFiltro ? `${raizes.length} de ${visiveis.length}` : raizes.length} tarefas
           </span>
         </div>
+        <TrocaDeVista vistas={VISTAS_DO_QUADRO} valor={vista} onChange={setVista} />
         <div className="relative">
           <Search
             size={15}
@@ -1429,6 +1444,28 @@ export default function Board({
         ) : (
           <EmptyState onNova={() => setCriando(true)} />
         )
+      ) : vista === "cronograma" ? (
+        <CronogramaDeTarefas
+          tarefas={ordenadas}
+          colunas={colunas}
+          onAbrir={abrirDetalhe}
+          onAtualizada={aoUpsert}
+        />
+      ) : vista === "calendario" ? (
+        <CalendarioDeTarefas
+          tarefas={ordenadas}
+          colunas={colunas}
+          onAbrir={abrirDetalhe}
+          onAtualizada={aoUpsert}
+        />
+      ) : vista === "lista" ? (
+        <ListaDeTarefas
+          tarefas={ordenadas}
+          colunas={colunas}
+          members={members}
+          projectNames={projectNames}
+          onAbrir={abrirDetalhe}
+        />
       ) : (
         <DndContext
           sensors={sensors}

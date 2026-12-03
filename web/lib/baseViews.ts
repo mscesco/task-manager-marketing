@@ -507,26 +507,6 @@ export function rotuloDoDia(dia: string): string {
   return d === 1 ? `1 ${MES_CURTO[Number(dia.slice(5, 7)) - 1]}` : String(d);
 }
 
-/** As linhas do calendário: por dia, e as sem data à parte. */
-export function linhasPorDia(
-  linhas: readonly BaseRow[],
-  colunaData: BaseColumn
-): { porDia: Map<string, BaseRow[]>; semData: BaseRow[] } {
-  const porDia = new Map<string, BaseRow[]>();
-  const semData: BaseRow[] = [];
-  for (const l of linhas) {
-    const v = l.values[colunaData.id];
-    if (typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v)) {
-      const lista = porDia.get(v) ?? [];
-      lista.push(l);
-      porDia.set(v, lista);
-    } else {
-      semData.push(l);
-    }
-  }
-  return { porDia, semData };
-}
-
 // --------------------------------------------------------------- visão
 /** A visão que a tela abre: a pedida (URL), se existe; senão a padrão. */
 export function visaoAtiva(views: readonly BaseView[], pedida: string | null): BaseView | null {
