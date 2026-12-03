@@ -945,7 +945,8 @@ function Minhas() {
           />
         </div>
       ) : (
-        <div className={vista === "kanban" ? "" : "max-w-[1100px]"}>
+        // Só a lista tem largura de leitura; calendário e cronograma usam a tela toda.
+        <div className={vista === "lista" ? "max-w-[1100px]" : ""}>
           {barraFiltros()}
 
           {vista === "lista" ? (
