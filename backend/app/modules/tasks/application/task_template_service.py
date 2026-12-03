@@ -119,17 +119,24 @@ class TaskTemplateService:
         base_date: date | None,
         tree: dict[str, Any] | None,
         assignee_ids: list[uuid.UUID] | None,
+        title: str | None = None,
+        description: str | None = None,
     ) -> Task:
         """Cria a tarefa e as subtarefas do modelo, numa transacao so.
 
         `tree` e a arvore revisada na tela; sem ela vale a do modelo, so com os
         responsaveis que enxergam o time de destino. `assignee_ids` troca os da
-        tarefa principal. Onde ninguem sobra, entra quem cria.
+        tarefa principal. Onde ninguem sobra, entra quem cria. `title` e
+        `description` trocam os da principal (a solicitacao manda os do pedido).
         """
         modelo = await self.get(template_id)
         arvore = modelo.tree if tree is None else self._validar(tree)
         if assignee_ids is not None:
             arvore = {**arvore, "assignee_ids": [str(a) for a in assignee_ids]}
+        if title is not None:
+            arvore = {**arvore, "title": title}
+        if description is not None:
+            arvore = {**arvore, "description": description}
         return await self._criar_no(
             TaskService(self._session),
             arvore,

@@ -2186,6 +2186,8 @@ export type Formulario = {
   phone_label: string | null;
   department_label: string | null;
   polo_label: string | null;
+  /** O modelo que o "Criar tarefa" da triagem usa; `null` = tarefa simples. */
+  task_template_id: string | null;
 };
 
 /** Os formulários de um time. `teamId` obrigatório, `null` é resposta: daqui se abre o editor, e editar formulário de outro time muda a porta pública dele. */
@@ -2229,6 +2231,7 @@ export async function renomearFormulario(
     phone_label?: string | null;
     department_label?: string | null;
     polo_label?: string | null;
+    task_template_id?: string | null;
   }
 ): Promise<Formulario> {
   return api<Formulario>(`/api/v1/solicitacoes/formularios/${id}`, {
@@ -2558,6 +2561,8 @@ export type Batch = {
   /** Por qual formulário o envio entrou; `null` = pedido de antes de existir formulário por time. */
   form_id?: string | null;
   form_title?: string | null;
+  /** Com modelo, "Criar tarefa" abre a árvore para revisar. */
+  form_task_template_id?: string | null;
   items: BatchItem[];
 };
 
@@ -2604,11 +2609,13 @@ export async function listarEnvios(
 /** Cria a tarefa a partir do pedido e já a vincula. Sem `assignee_ids`, quem clica vira responsável. */
 export async function criarTarefaDaSolicitacao(
   id: string,
-  board_id?: string | null
+  board_id?: string | null,
+  /** Formulário com modelo: a árvore revisada na triagem. */
+  doModelo?: { tree: TemplateNode; base_date: string },
 ): Promise<{ task_id: string; task_title: string }> {
   return api<{ task_id: string; task_title: string }>(
     `/api/v1/solicitacoes/${id}/criar-tarefa`,
-    { method: "POST", body: { board_id: board_id ?? null } }
+    { method: "POST", body: { board_id: board_id ?? null, ...doModelo } }
   );
 }
 

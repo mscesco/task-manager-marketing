@@ -24,8 +24,11 @@ export default function RevisaoDoModelo({
   base,
   onBase,
   desabilitado,
+  tituloFixo,
   ...pessoas
 }: Pessoas & {
+  /** O título da principal vem de fora (o do pedido, na triagem): mostra sem deixar mudar. */
+  tituloFixo?: string;
   raiz: NoRevisado;
   onChange: (r: NoRevisado) => void;
   base: string;
@@ -52,7 +55,14 @@ export default function RevisaoDoModelo({
       <p className="muted m-0 text-xs">
         As datas do modelo contam deste dia; trocá-lo leva todas junto. Sem responsável, fica quem cria.
       </p>
-      <No no={raiz} principal desabilitado={desabilitado} onNo={onChange} {...pessoas} />
+      <No
+        no={tituloFixo === undefined ? raiz : { ...raiz, title: tituloFixo }}
+        principal
+        tituloFixo={tituloFixo !== undefined}
+        desabilitado={desabilitado}
+        onNo={(n) => onChange(tituloFixo === undefined ? n : { ...n, title: raiz.title })}
+        {...pessoas}
+      />
     </div>
   );
 }
@@ -60,6 +70,7 @@ export default function RevisaoDoModelo({
 function No({
   no,
   principal = false,
+  tituloFixo = false,
   desabilitado,
   onNo,
   membros,
@@ -68,6 +79,7 @@ function No({
 }: Pessoas & {
   no: NoRevisado;
   principal?: boolean;
+  tituloFixo?: boolean;
   desabilitado: boolean;
   onNo: (n: NoRevisado) => void;
 }) {
@@ -97,6 +109,7 @@ function No({
           value={no.title}
           maxLength={255}
           disabled={desabilitado || apagada}
+          readOnly={tituloFixo}
           aria-label={principal ? "Título" : `Título da subtarefa ${nome}`}
           onChange={(e) => muda({ title: e.target.value })}
         />

@@ -32,6 +32,8 @@ import {
   obterFormulario,
   publicarFormulario,
   renomearFormulario,
+  listTaskTemplates,
+  type TaskTemplate,
   reordenarPerguntas,
   reordenarSecoes,
   type Formulario,
@@ -255,6 +257,7 @@ function Editor() {
       )}
 
       <Cabecalho form={form} ocupado={ocupado} agir={agir} />
+      <ModeloDaTarefa form={form} ocupado={ocupado} agir={agir} />
 
       {secoes.length === 0 && (
         <p className="muted" style={{ fontSize: 14 }}>
@@ -288,6 +291,59 @@ function Editor() {
       />
       </div>
     </div>
+  );
+}
+
+// =====================================================================
+// O modelo de tarefa que o "Criar tarefa" da triagem usa
+// =====================================================================
+function ModeloDaTarefa({
+  form,
+  ocupado,
+  agir,
+}: {
+  form: FormularioDetalhado;
+  ocupado: boolean;
+  agir: (o_que: () => Promise<unknown>) => Promise<boolean>;
+}) {
+  const [modelos, setModelos] = useState<TaskTemplate[] | null>(null);
+  useEffect(() => {
+    listTaskTemplates(form.team_id)
+      .then(setModelos)
+      .catch(() => setModelos([]));
+  }, [form.team_id]);
+  if (modelos === null || (modelos.length === 0 && !form.task_template_id)) return null;
+
+  return (
+    <label
+      className="flex flex-wrap items-center gap-2.5 text-sm"
+      style={{
+        marginBottom: 14, padding: "10px 16px", borderRadius: 12,
+        border: "1px solid var(--border)", background: "var(--surface)",
+      }}
+    >
+      <span className="font-semibold">Modelo da tarefa</span>
+      <select
+        className="input"
+        style={{ width: "auto", minWidth: 220 }}
+        value={form.task_template_id ?? ""}
+        disabled={ocupado}
+        onChange={(e) => {
+          const id = e.target.value || null;
+          void agir(() => renomearFormulario(form.id, { task_template_id: id }));
+        }}
+      >
+        <option value="">Nenhum (tarefa simples)</option>
+        {modelos.map((m) => (
+          <option key={m.id} value={m.id}>
+            {m.name}
+          </option>
+        ))}
+      </select>
+      <span className="muted text-xs">
+        Ao criar a tarefa de um pedido, a triagem revisa as subtarefas e os responsáveis do modelo.
+      </span>
+    </label>
   );
 }
 

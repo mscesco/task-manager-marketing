@@ -153,6 +153,8 @@ async def renomear_formulario(
         description=payload.description,
         slug=payload.slug,
         rotulos=rotulos,
+        mexer_no_modelo="task_template_id" in payload.model_fields_set,
+        task_template_id=payload.task_template_id,
     )
     resposta = FormResponse.model_validate(form)
     await uow.commit()

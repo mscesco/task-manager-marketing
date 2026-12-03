@@ -7,10 +7,12 @@ envio inteiro fica no servico (`MAX_CARACTERES_POR_ENVIO`).
 from __future__ import annotations
 
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 from typing import Annotated
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, StringConstraints
+
+from app.modules.tasks.api.schemas import TemplateNodeIn
 
 
 class AnswerItem(BaseModel):
@@ -140,6 +142,8 @@ class BatchResponse(BaseModel):
     #: Por qual formulario o envio entrou.
     form_id: uuid.UUID
     form_title: str | None = None
+    #: O "Criar tarefa" deste envio usa este modelo (revisado na triagem).
+    form_task_template_id: uuid.UUID | None = None
     items: list[BatchItemResponse]
 
 
@@ -185,8 +189,12 @@ class CriarTarefaRequest(BaseModel):
     """
 
     board_id: uuid.UUID | None = None
-    #: Responsaveis. Vazio = quem esta triando.
+    #: Responsaveis. Vazio = quem esta triando (com modelo, os padroes dele).
     assignee_ids: list[uuid.UUID] = Field(default_factory=list)
+    #: Com modelo no formulario: a arvore revisada na triagem. Ausente = a do modelo.
+    tree: TemplateNodeIn | None = None
+    #: Dia de partida dos prazos do modelo; ausente = hoje.
+    base_date: date | None = None
 
 
 class TarefaCriadaResponse(BaseModel):

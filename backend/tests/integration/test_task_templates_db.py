@@ -8,7 +8,7 @@ import pytest
 from sqlalchemy import func, select, update
 
 from app.core.tenant import Membership, TeamNode, TenantContext
-from app.db.models import Task, TaskTemplate, User
+from app.db.models import Solicitation, Task, TaskTemplate, User
 from app.db.models.solicitations import SolicitationForm
 from app.modules.auth.domain.permissions import permissions_for_actor
 from app.modules.solicitations.application.form_service import SolicitationFormService
@@ -43,7 +43,8 @@ async def _world(db):
         memberships=m,
         team_tree=tree,
     )
-    return {"ws": ws, "root": root, "sub": sub, "manager": manager, "operator": operator,
+    return {"ws": ws, "root": root, "sub": sub, "other_root": other_root,
+            "manager": manager, "operator": operator,
             "outsider": outsider, "tree": tree, "ctx": ctx}
 
 
@@ -260,3 +261,77 @@ async def test_team_listing_says_where_templates_are_managed(db) -> None:
     flags = {i["id"]: i["can_manage_templates"] for i in r.json()["items"]}
     assert flags[str(w["root"])] is True
     assert flags[str(w["sub"])] is False
+
+
+# ---------------------------------------------------------- solicitacao com modelo
+async def _form_e_pedido(db, w):
+    with acting_as(
+        workspace_id=w["ws"], user_id=w["manager"], team_tree=w["tree"], org_role="ADMIN"
+    ):
+        form = await SolicitationFormService(db).criar_formulario(
+            team_id=w["sub"], slug="arte", title="Arte"
+        )
+    pedido = Solicitation(
+        workspace_id=w["ws"], requester_name="Fulana", requester_email="fulana@x.com",
+        batch_id=uuid.uuid4(), category="arte", summary="Banner da feira",
+        answers=[{"label": "O que precisa?", "value": "um banner"}], form_id=form.id,
+        status="APPROVED",
+    )
+    db.add(pedido)
+    await db.flush()
+    return form.id, pedido.id
+
+
+async def test_form_points_only_to_a_template_of_its_root(db) -> None:
+    w = await _world(db)
+    form_id, _ = await _form_e_pedido(db, w)
+    modelo = await _modelo(db, w, _tree())
+    alheio = TaskTemplate(workspace_id=w["ws"], team_id=w["other_root"], name="Outro",
+                          tree={"title": "T"}, created_by=w["manager"])
+    db.add(alheio)
+    await db.commit()
+    async with cliente(db, w["ctx"]) as c:
+        ok = await c.patch(f"/api/v1/solicitacoes/formularios/{form_id}",
+                           json={"task_template_id": modelo})
+        assert ok.status_code == 200, ok.text
+        assert ok.json()["task_template_id"] == modelo
+        # Mexer em outro campo nao solta o modelo.
+        titulo = await c.patch(
+            f"/api/v1/solicitacoes/formularios/{form_id}", json={"title": "Artes"}
+        )
+        assert titulo.json()["task_template_id"] == modelo
+        fora = await c.patch(f"/api/v1/solicitacoes/formularios/{form_id}",
+                             json={"task_template_id": str(alheio.id)})
+        assert fora.status_code == 422, fora.text
+        solto = await c.patch(f"/api/v1/solicitacoes/formularios/{form_id}",
+                              json={"task_template_id": None})
+    assert solto.json()["task_template_id"] is None
+
+
+async def test_triage_creates_the_template_tree_with_the_request_text(db) -> None:
+    w = await _world(db)
+    form_id, pedido_id = await _form_e_pedido(db, w)
+    modelo = await _modelo(db, w, _tree(description="Checklist da marca"))
+    (await db.get(SolicitationForm, form_id)).task_template_id = uuid.UUID(modelo)
+    await db.commit()
+    async with cliente(db, w["ctx"]) as c:
+        r = await c.post(f"/api/v1/solicitacoes/{pedido_id}/criar-tarefa", json={})
+    assert r.status_code == 201, r.text
+    raiz, filhas = await _arvore_criada(db, uuid.UUID(r.json()["task_id"]))
+    assert "Banner da feira" in raiz.title
+    assert raiz.description.endswith("\n\nChecklist da marca")
+    assert "um banner" in raiz.description
+    assert raiz.team_id == w["sub"]
+    assert [t.title for t in filhas] == ["Arte"]
+
+
+async def test_queue_says_which_template_the_form_uses(db) -> None:
+    w = await _world(db)
+    form_id, _ = await _form_e_pedido(db, w)
+    modelo = await _modelo(db, w, _tree())
+    (await db.get(SolicitationForm, form_id)).task_template_id = uuid.UUID(modelo)
+    await db.commit()
+    async with cliente(db, w["ctx"]) as c:
+        r = await c.get("/api/v1/solicitacoes", params={"status": "APPROVED"})
+    assert r.status_code == 200, r.text
+    assert [b["form_task_template_id"] for b in r.json()["items"]] == [modelo]

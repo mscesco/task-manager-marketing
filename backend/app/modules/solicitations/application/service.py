@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import uuid
 from dataclasses import dataclass, field
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -46,6 +46,7 @@ from app.modules.tasks.application.task_service import (
     CreateTaskCommand,
     TaskService,
 )
+from app.modules.tasks.application.task_template_service import TaskTemplateService
 from app.shared.exceptions.base import (
     AuthorizationError,
     BusinessRuleError,
@@ -139,7 +140,11 @@ class CriarTarefaCommand:
     solicitation_id: uuid.UUID
     board_id: uuid.UUID | None = None
     #: Responsaveis. Vazio = quem esta triando (toda tarefa exige um responsavel).
+    #: Com modelo no formulario, vazio = os padroes do modelo.
     assignee_ids: list[uuid.UUID] = field(default_factory=list)
+    #: A arvore do modelo revisada na triagem; `None` = a do modelo.
+    tree: dict | None = None
+    base_date: date | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -388,6 +393,24 @@ class SolicitationService:
         ).all()
         return {fid: titulo for fid, titulo in linhas}
 
+    async def modelos_dos_formularios(
+        self, itens: list[Solicitation]
+    ) -> dict[uuid.UUID, uuid.UUID]:
+        """O modelo de tarefa de cada formulario desta pagina (so os que tem)."""
+        ids = {i.form_id for i in itens}
+        if not ids:
+            return {}
+        linhas = (
+            await self.session.execute(
+                select(SolicitationForm.id, SolicitationForm.task_template_id).where(
+                    SolicitationForm.id.in_(ids),
+                    SolicitationForm.workspace_id == require_tenant().workspace_id,
+                    SolicitationForm.task_template_id.is_not(None),
+                )
+            )
+        ).all()
+        return {fid: modelo for fid, modelo in linhas}
+
     async def titulos_das_tarefas(
         self, itens: list[Solicitation]
     ) -> dict[uuid.UUID, str]:
@@ -522,16 +545,28 @@ class SolicitationService:
         nome = rotulo.title if rotulo else None
 
         tenant = require_tenant()
-        tarefa = await TaskService(self.session).create(
-            CreateTaskCommand(
-                title=titulo_da_tarefa(solicitation, nome),
-                description=briefing(solicitation, nome),
-                team_id=time,
-                board_id=command.board_id,
-                # Ninguem indicado: quem tria vira responsavel.
-                assignee_ids=command.assignee_ids or [tenant.user_id],
+        modelo_id = (
+            await self.session.execute(
+                select(SolicitationForm.task_template_id).where(
+                    SolicitationForm.id == solicitation.form_id
+                )
             )
-        )
+        ).scalar_one_or_none()
+        if modelo_id is not None:
+            tarefa = await self._tarefa_do_modelo(
+                modelo_id, solicitation, nome, time=time, command=command
+            )
+        else:
+            tarefa = await TaskService(self.session).create(
+                CreateTaskCommand(
+                    title=titulo_da_tarefa(solicitation, nome),
+                    description=briefing(solicitation, nome),
+                    team_id=time,
+                    board_id=command.board_id,
+                    # Ninguem indicado: quem tria vira responsavel.
+                    assignee_ids=command.assignee_ids or [tenant.user_id],
+                )
+            )
 
         solicitation.task_id = tarefa.id
         solicitation.task_created_at = datetime.now(UTC)
@@ -539,6 +574,36 @@ class SolicitationService:
         await uow.commit()
         await self.session.refresh(solicitation)
         return solicitation, tarefa
+
+    async def _tarefa_do_modelo(
+        self,
+        modelo_id: uuid.UUID,
+        solicitation: Solicitation,
+        nome: str | None,
+        *,
+        time: uuid.UUID,
+        command: CriarTarefaCommand,
+    ) -> Task:
+        """A tarefa pelo modelo do formulario: titulo do pedido, e a descricao do
+        pedido seguida da do modelo. Subtarefas e prazos vem do modelo (ou da
+        arvore revisada na triagem)."""
+        templates = TaskTemplateService(self.session)
+        modelo = await templates.get(modelo_id)
+        do_modelo = (command.tree or modelo.tree).get("description", "").strip()
+        descricao = briefing(solicitation, nome)
+        if do_modelo:
+            descricao = f"{descricao}\n\n{do_modelo}"
+        return await templates.create_task(
+            template_id=modelo_id,
+            team_id=time,
+            board_id=command.board_id,
+            project_id=None,
+            base_date=command.base_date,
+            tree=command.tree,
+            assignee_ids=command.assignee_ids or None,
+            title=titulo_da_tarefa(solicitation, nome),
+            description=descricao,
+        )
 
     async def _para_triar(self, solicitation_id: uuid.UUID) -> Solicitation:
         """O pedido, se quem chama o tria.

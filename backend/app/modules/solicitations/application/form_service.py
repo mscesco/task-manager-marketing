@@ -13,6 +13,7 @@ from app.db.models import (
     SolicitationForm,
     SolicitationQuestion,
     SolicitationSection,
+    TaskTemplate,
     Team,
 )
 from app.modules.auth.domain import team_scope
@@ -243,6 +244,8 @@ class SolicitationFormService:
         description: str | None = None,
         slug: str | None = None,
         rotulos: dict[str, str | None] | None = None,
+        mexer_no_modelo: bool = False,
+        task_template_id: uuid.UUID | None = None,
     ) -> SolicitationForm:
         """Sem `team_id`: mudar o time mudaria quem tria, inclusive os pedidos ja recebidos."""
         form = await self._form_do_workspace(form_id)
@@ -263,8 +266,30 @@ class SolicitationFormService:
             # Rotulo so de espacos tambem desliga.
             setattr(form, campo, limpo or None)
 
+        if mexer_no_modelo:
+            if task_template_id is not None:
+                await self._assert_modelo_do_time(task_template_id, form.team_id)
+            form.task_template_id = task_template_id
+
         await self._session.flush()
         return form
+
+    async def _assert_modelo_do_time(self, template_id: uuid.UUID, team_id: uuid.UUID) -> None:
+        """422 se o modelo nao e do time raiz do formulario (ou nao existe)."""
+        raiz = team_scope.root_of(team_id, require_tenant().team_tree)
+        dono = (
+            await self._session.execute(
+                select(TaskTemplate.team_id).where(
+                    TaskTemplate.id == template_id,
+                    TaskTemplate.workspace_id == require_tenant().workspace_id,
+                )
+            )
+        ).scalar_one_or_none()
+        if dono is None or dono != raiz:
+            raise ValidationError(
+                "Escolha um modelo do mesmo time do formulário.",
+                details={"field": "task_template_id"},
+            )
 
     async def publicar(
         self, *, form_id: uuid.UUID, publicado: bool
