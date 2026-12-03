@@ -39,7 +39,7 @@ describe("createProject: o corpo que realmente sai", () => {
     await createProject({
       title: "Campanha",
       description: "corpo",
-      status: "ACTIVE",
+      status_id: "st-ativo",
       start_date: "2026-08-01",
       due_date: "2026-09-01",
       team_id: "team-crm",
@@ -48,7 +48,7 @@ describe("createProject: o corpo que realmente sai", () => {
       title: "Campanha",
       team_id: "team-crm",
       description: "corpo",
-      status: "ACTIVE",
+      status_id: "st-ativo",
       start_date: "2026-08-01",
       due_date: "2026-09-01",
     });

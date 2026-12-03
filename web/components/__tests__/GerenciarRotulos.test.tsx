@@ -7,7 +7,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import GerenciarRotulos from "@/components/GerenciarRotulos";
-import type { ProjectLabel } from "@/lib/api";
+import type { ProjectLabel, ProjectStatusOption } from "@/lib/api";
 
 vi.mock("@/lib/api", async (importOriginal) => {
   const real = await importOriginal<typeof import("@/lib/api")>();
@@ -16,6 +16,10 @@ vi.mock("@/lib/api", async (importOriginal) => {
     listProjectLabels: vi.fn(),
     updateProjectLabel: vi.fn(),
     deleteProjectLabel: vi.fn(),
+    listProjectStatuses: vi.fn(),
+    createProjectStatus: vi.fn(),
+    updateProjectStatus: vi.fn(),
+    deleteProjectStatus: vi.fn(),
   };
 });
 
@@ -24,10 +28,17 @@ const api = await import("@/lib/api");
 const EVENTOS: ProjectLabel = { id: "c1", team_id: "mkt", name: "Eventos", color: "blue" };
 const FEIRA: ProjectLabel = { id: "t1", team_id: "mkt", name: "Feira", color: "gray" };
 
+const status = (id: string, name: string, position: number): ProjectStatusOption => ({
+  id, team_id: "mkt", name, color: "gray", semantic: "IN_PROGRESS", position, is_default_target: false,
+});
+const ATIVO = status("s1", "Ativo", 0);
+const REVISAO = status("s2", "Revisão", 1);
+
 function montar(usos = new Map<string, number>()) {
   vi.mocked(api.listProjectLabels).mockImplementation(async (kind) =>
     kind === "categories" ? [EVENTOS] : [FEIRA],
   );
+  vi.mocked(api.listProjectStatuses).mockResolvedValue([ATIVO, REVISAO]);
   const props = { teamId: "seo", usos, onMudou: vi.fn(), onFechar: vi.fn() };
   render(<GerenciarRotulos {...props} />);
   return props;
@@ -93,5 +104,45 @@ describe("GerenciarRotulos", () => {
     montar();
     fireEvent.click(await screen.findByRole("button", { name: "Apagar a tag Feira" }));
     expect(api.deleteProjectLabel).not.toHaveBeenCalled();
+  });
+});
+
+describe("GerenciarRotulos -- status", () => {
+  it("cria um status com o tipo escolhido", async () => {
+    vi.mocked(api.createProjectStatus).mockResolvedValue(status("s3", "Entregue", 2));
+    montar();
+    fireEvent.change(await screen.findByRole("textbox", { name: "Nome do novo status" }), {
+      target: { value: " Entregue " },
+    });
+    fireEvent.change(screen.getByRole("combobox", { name: "Tipo do novo status" }), {
+      target: { value: "DONE" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Criar" }));
+
+    await waitFor(() =>
+      expect(api.createProjectStatus).toHaveBeenCalledWith({
+        team_id: "seo", name: "Entregue", color: "gray", semantic: "DONE",
+      }),
+    );
+  });
+
+  it("status em uso pergunta para onde vão os projetos antes de apagar", async () => {
+    vi.mocked(api.deleteProjectStatus).mockResolvedValue();
+    montar(new Map([["s2", 3]]));
+    fireEvent.click(await screen.findByRole("button", { name: "Apagar o status Revisão" }));
+
+    expect(api.deleteProjectStatus).not.toHaveBeenCalled();
+    expect(screen.getByLabelText("3 projetos vão para")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Apagar" }));
+
+    await waitFor(() => expect(api.deleteProjectStatus).toHaveBeenCalledWith("s2", "s1"));
+  });
+
+  it("subir troca a posição pelo servidor", async () => {
+    vi.mocked(api.updateProjectStatus).mockResolvedValue({ ...REVISAO, position: 0 });
+    montar();
+    fireEvent.click(await screen.findByRole("button", { name: "Subir o status Revisão" }));
+    await waitFor(() => expect(api.updateProjectStatus).toHaveBeenCalledWith("s2", { position: 0 }));
+    expect(screen.getByRole("button", { name: "Subir o status Ativo" })).toHaveProperty("disabled", true);
   });
 });

@@ -2,6 +2,7 @@
 import {
   indiceDeColunas,
   type Coluna,
+  type ColumnSemantic,
   type OrigemDaColuna,
   quadroGeralDoTime,
 } from "@/lib/coluna";
@@ -1418,7 +1419,10 @@ export type Project = {
   id: string;
   title: string;
   description: string;
+  /** Derivado de `status_option`; a tela lê o `status_option`. */
   status: ProjectStatus;
+  status_id: string | null;
+  status_option: ProjectStatusOption | null;
   start_date: string | null;
   due_date: string | null;
   completed_at: string | null;
@@ -1444,6 +1448,14 @@ export type ProjectLabel = {
 };
 
 export type ProjectLabelKind = "categories" | "tags";
+
+/** Status de projeto do time raiz: nome, cor da paleta da Base e o significado. */
+export type ProjectStatusOption = ProjectLabel & {
+  semantic: ColumnSemantic;
+  position: number;
+  /** O status que o sistema escolhe sozinho para este significado (projeto novo nasce no de OPEN). */
+  is_default_target: boolean;
+};
 
 // ---- Links com nome (projeto e tarefa).
 
@@ -1562,7 +1574,8 @@ export async function getProject(id: string): Promise<Project> {
 export type ProjectCreateInput = {
   title: string;
   description?: string;
-  status?: ProjectStatus;
+  /** Sem ele, o status padrão de "A fazer" do time. */
+  status_id?: string;
   start_date?: string | null;
   due_date?: string | null;
   team_id?: string; // omitido -> resolve o time raiz
@@ -1577,7 +1590,7 @@ export async function createProject(input: ProjectCreateInput): Promise<Project>
       title: input.title,
       team_id,
       description: input.description ?? "",
-      ...(input.status ? { status: input.status } : {}),
+      ...(input.status_id ? { status_id: input.status_id } : {}),
       ...(input.start_date !== undefined ? { start_date: input.start_date } : {}),
       ...(input.due_date !== undefined ? { due_date: input.due_date } : {}),
     },
@@ -1587,7 +1600,7 @@ export async function createProject(input: ProjectCreateInput): Promise<Project>
 export type ProjectUpdateInput = {
   title?: string;
   description?: string;
-  status?: ProjectStatus;
+  status_id?: string;
   start_date?: string | null;
   due_date?: string | null;
   /** `null` tira a categoria; ausente não mexe. */
@@ -1631,6 +1644,33 @@ export async function updateProjectLabel(
   patch: { name?: string; color?: BaseOptionColor },
 ): Promise<ProjectLabel> {
   return api<ProjectLabel>(`/api/v1/project-${kind}/${id}`, { method: "PATCH", body: patch });
+}
+
+/** Os status da raiz de `teamId`, na ordem do time. */
+export async function listProjectStatuses(teamId: string): Promise<ProjectStatusOption[]> {
+  return api<ProjectStatusOption[]>(`/api/v1/project-statuses?team_id=${encodeURIComponent(teamId)}`);
+}
+
+export async function createProjectStatus(input: {
+  team_id: string;
+  name: string;
+  color: BaseOptionColor;
+  semantic: ColumnSemantic;
+}): Promise<ProjectStatusOption> {
+  return api<ProjectStatusOption>("/api/v1/project-statuses", { method: "POST", body: input });
+}
+
+export async function updateProjectStatus(
+  id: string,
+  patch: { name?: string; color?: BaseOptionColor; position?: number },
+): Promise<ProjectStatusOption> {
+  return api<ProjectStatusOption>(`/api/v1/project-statuses/${id}`, { method: "PATCH", body: patch });
+}
+
+/** Status em uso exige `destinationId`: os projetos dele vão para lá. */
+export async function deleteProjectStatus(id: string, destinationId?: string): Promise<void> {
+  const q = destinationId ? `?destination_id=${encodeURIComponent(destinationId)}` : "";
+  await api<{ moved: number }>(`/api/v1/project-statuses/${id}${q}`, { method: "DELETE" });
 }
 
 /** Apagar a categoria deixa os projetos sem categoria; apagar a tag a tira dos projetos. */

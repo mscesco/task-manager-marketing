@@ -133,6 +133,8 @@ function project(id: string, team_id: string | null): Project {
     title: `Projeto ${id}`,
     description: "",
     status: "ACTIVE" as Project["status"],
+    status_id: null,
+    status_option: null,
     start_date: null,
     due_date: null,
     completed_at: null,

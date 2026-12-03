@@ -4,23 +4,7 @@
 // `--*-dot` para o que não é texto (bolinha, borda) e `--*-text` para texto
 // sobre --surface e fundo sob --on-chroma. Não concatene string em cima deles
 // (`var(--x)1a` é declaração inválida).
-import type { ProjectStatus } from "@/lib/api";
 import { agoraNoWorkspace, estaAtrasada } from "@/lib/prazo";
-
-// Status de PROJETO (difere do status de tarefa abaixo).
-export const PROJECT_STATUS: { key: ProjectStatus; label: string; color: string }[] = [
-  { key: "PLANNING", label: "Planejamento", color: "var(--status-backlog-text)" },
-  { key: "ACTIVE", label: "Ativo", color: "var(--teal)" },
-  { key: "BLOCKED", label: "Bloqueado", color: "var(--status-blocked-text)" },
-  { key: "COMPLETED", label: "Concluído", color: "var(--status-progress-text)" },
-  { key: "CANCELLED", label: "Cancelado", color: "var(--status-cancel-text)" },
-];
-export const PROJECT_STATUS_LABEL: Record<string, string> = Object.fromEntries(
-  PROJECT_STATUS.map((s) => [s.key, s.label])
-);
-export const PROJECT_STATUS_COLOR: Record<string, string> = Object.fromEntries(
-  PROJECT_STATUS.map((s) => [s.key, s.color])
-);
 
 export const STATUSES = [
   { key: "BACKLOG", label: "Backlog", color: "var(--status-backlog-dot)" },

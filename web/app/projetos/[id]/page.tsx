@@ -23,7 +23,6 @@ import {
   ApiError,
   type LinkItem,
   type Project,
-  type ProjectStatus,
   type ProjectUpdateInput,
 } from "@/lib/api";
 import {
@@ -35,11 +34,8 @@ import {
   temErro,
   type RascunhoLink,
 } from "@/lib/links";
-import {
-  PROJECT_STATUS,
-  PROJECT_STATUS_COLOR,
-  PROJECT_STATUS_LABEL,
-} from "@/lib/status";
+import SeletorDeStatusDoProjeto from "@/components/SeletorDeStatusDoProjeto";
+import { corDaOpcao } from "@/lib/baseTable";
 
 import Loading from "@/components/Loading";
 import { withTeam } from "@/lib/activeTeam";
@@ -155,10 +151,10 @@ function Projeto() {
           aria-hidden
           style={{
             width: 8, height: 8, borderRadius: 999, flexShrink: 0,
-            background: PROJECT_STATUS_COLOR[project.status] || "var(--border)",
+            background: project.status_option ? corDaOpcao(project.status_option.color) : "var(--border)",
           }}
         />
-        {PROJECT_STATUS_LABEL[project.status] || project.status}
+        {project.status_option?.name ?? project.status}
       </span>
       {editavel && project.team_id ? (
         <RotulosNaMeta project={project} onSalvo={setProject} />
@@ -320,7 +316,7 @@ function EditPanel({
   }, [links, rascunhoLinks]);
   const [tentouSalvar, setTentouSalvar] = useState(false);
   const [description, setDescription] = useState(project.description ?? "");
-  const [status, setStatus] = useState<ProjectStatus>(project.status);
+  const [statusId, setStatusId] = useState<string | null>(project.status_id);
   const [startDate, setStartDate] = useState(project.start_date ?? "");
   const [dueDate, setDueDate] = useState(project.due_date ?? "");
   const [salvando, setSalvando] = useState(false);
@@ -348,7 +344,7 @@ function EditPanel({
       const patch: ProjectUpdateInput = {
         title: t,
         description,
-        status,
+        ...(statusId ? { status_id: statusId } : {}),
         ...(startDate ? { start_date: startDate } : {}),
         ...(dueDate ? { due_date: dueDate } : {}),
       };
@@ -370,7 +366,7 @@ function EditPanel({
   const mudou =
     title !== project.title ||
     description !== (project.description ?? "") ||
-    status !== project.status ||
+    statusId !== project.status_id ||
     startDate !== (project.start_date ?? "") ||
     dueDate !== (project.due_date ?? "") ||
     linksParaEnviar(links, rascunhoLinks) !== null;
@@ -471,16 +467,14 @@ function EditPanel({
       <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
         <div className="field" style={{ flex: 1, minWidth: 160 }}>
           <span className="label">Status</span>
-          <select
-            className="input"
-            value={status}
-            disabled={salvando}
-            onChange={(e) => setStatus(e.target.value as ProjectStatus)}
-          >
-            {PROJECT_STATUS.map((s) => (
-              <option key={s.key} value={s.key}>{s.label}</option>
-            ))}
-          </select>
+          {project.team_id && (
+            <SeletorDeStatusDoProjeto
+              teamId={project.team_id}
+              valor={statusId}
+              onChange={setStatusId}
+              desabilitado={salvando}
+            />
+          )}
         </div>
         <div className="field" style={{ flex: 1, minWidth: 160 }}>
           <span className="label">Início</span>
