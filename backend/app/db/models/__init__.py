@@ -32,6 +32,7 @@ from app.db.models.notifications import Notification, NotificationMute
 from app.db.models.operational import (
     Project,
     ProjectCategory,
+    ProjectStatusOption,
     ProjectTag,
     ProjectTagLink,
     Task,
@@ -54,6 +55,7 @@ __all__ = [  # noqa: RUF022 -- agrupado por assunto, de proposito
     # Operacional
     "Project",
     "ProjectCategory",
+    "ProjectStatusOption",
     "ProjectTag",
     "ProjectTagLink",
     "Task",

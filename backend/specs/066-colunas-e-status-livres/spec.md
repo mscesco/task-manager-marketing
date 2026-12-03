@@ -73,6 +73,9 @@ e cada time raiz define os status dos seus projetos.
 - **P3 — Mover projeto para outro time raiz:** o status vai para o status
   alvo do mesmo significado no destino, e a tela avisa antes. É a mesma
   lógica da coluna na Spec 062.
+  Hoje não existe nenhum caminho que leve um projeto para outro time raiz
+  (mover time só vale dentro da mesma árvore, e o time raiz não é removido).
+  A regra vale quando esse caminho existir.
 - **P4 — `status` derivado no projeto:** quando a criação ou o filtro vem
   pelo ENUM antigo (`status=ACTIVE`), o servidor procura primeiro o status com
   aquela ponte e, se não houver, o status alvo do significado. É a mesma ordem

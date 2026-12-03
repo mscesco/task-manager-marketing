@@ -18,6 +18,7 @@ from app.db.models import Team, User, UserTeam, Workspace
 from app.db.models.enums import OrgRole, UserTeamRole
 from app.modules.auth.infrastructure.security import hash_password
 from app.modules.tasks.application.board_service import BoardService
+from app.modules.tasks.application.project_status_service import seed_project_statuses
 from app.modules.tasks.domain.board_defaults import COLUNAS_PADRAO
 from app.shared.exceptions.base import ConflictError, ValidationError
 
@@ -118,6 +119,7 @@ class WorkspaceProvisioningService:
             # nasce com quatro (ver `create_default_board`).
             colunas=COLUNAS_PADRAO,
         )
+        await seed_project_statuses(self._session, workspace_id=workspace.id, team_id=team.id)
 
         logger.info(
             "workspace.provisioned",

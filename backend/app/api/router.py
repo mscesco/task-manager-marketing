@@ -35,6 +35,9 @@ from app.modules.tasks.api.project_labels_router import (
 from app.modules.tasks.api.project_labels_router import (
     tags_router as project_tags_router,
 )
+from app.modules.tasks.api.project_statuses_router import (
+    router as project_statuses_router,
+)
 from app.modules.tasks.api.projects_router import router as projects_router
 from app.modules.tasks.api.system_router import router as system_router
 from app.modules.tasks.api.tasks_router import router as tasks_router
@@ -53,6 +56,7 @@ api_v1_router.include_router(members_router)
 api_v1_router.include_router(projects_router)
 api_v1_router.include_router(project_categories_router)
 api_v1_router.include_router(project_tags_router)
+api_v1_router.include_router(project_statuses_router)
 api_v1_router.include_router(me_router)
 api_v1_router.include_router(api_keys_router)
 api_v1_router.include_router(dev_router)

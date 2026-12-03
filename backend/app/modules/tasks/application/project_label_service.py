@@ -41,7 +41,7 @@ class ProjectLabelService:
         m = self._model
         stmt = select(m).where(m.workspace_id == require_tenant().workspace_id)
         if team_id is not None:
-            stmt = stmt.where(m.team_id == self._raiz_visivel(team_id))
+            stmt = stmt.where(m.team_id == visible_root(team_id))
         else:
             raizes = _raizes_visiveis()
             if raizes is not None:
@@ -51,7 +51,7 @@ class ProjectLabelService:
     async def create(
         self, *, team_id: uuid.UUID, name: str, color: str
     ) -> ProjectCategory | ProjectTag:
-        raiz = self._raiz_visivel(team_id)
+        raiz = visible_root(team_id)
         _assert_edita_projeto(raiz)
         nome = _nome_valido(name)
         await self._assert_nome_livre(raiz, nome, exceto=None)
@@ -95,22 +95,6 @@ class ProjectLabelService:
         await self._session.flush()
 
     # ----------------------------------------------------
-    def _raiz_visivel(self, team_id: uuid.UUID) -> uuid.UUID:
-        tenant = require_tenant()
-        if team_id not in {n.team_id for n in tenant.team_tree}:
-            raise ValidationError(
-                "Time informado nao existe neste workspace.",
-                details={"field": "team_id"},
-            )
-        raiz = team_scope.root_of(team_id, tenant.team_tree)
-        raizes = _raizes_visiveis()
-        if raizes is not None and raiz not in raizes:
-            raise ValidationError(
-                "Time informado esta fora do seu alcance.",
-                details={"field": "team_id"},
-            )
-        return raiz
-
     async def _get_editavel(self, label_id: uuid.UUID) -> ProjectCategory | ProjectTag:
         m = self._model
         label = (
@@ -143,6 +127,24 @@ class ProjectLabelService:
                 f"Já existe uma {_NOME[m]} com esse nome.",
                 details={"field": "name"},
             )
+
+
+def visible_root(team_id: uuid.UUID) -> uuid.UUID:
+    """A raiz de `team_id`, recusando time fora do workspace ou do alcance."""
+    tenant = require_tenant()
+    if team_id not in {n.team_id for n in tenant.team_tree}:
+        raise ValidationError(
+            "Time informado nao existe neste workspace.",
+            details={"field": "team_id"},
+        )
+    raiz = team_scope.root_of(team_id, tenant.team_tree)
+    raizes = _raizes_visiveis()
+    if raizes is not None and raiz not in raizes:
+        raise ValidationError(
+            "Time informado esta fora do seu alcance.",
+            details={"field": "team_id"},
+        )
+    return raiz
 
 
 def _raizes_visiveis() -> frozenset[uuid.UUID] | None:
