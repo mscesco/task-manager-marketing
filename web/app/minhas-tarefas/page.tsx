@@ -1005,6 +1005,7 @@ function Minhas() {
               colunas={[...(indice?.values() ?? [])].map((o) => o.coluna)}
               onAbrir={abrirDetalhe}
               onAtualizada={aoUpsert}
+              nomesDosProjetos={projectNames}
             />
           ) : porRelacao.length === 0 ? (
             <div className="muted" style={{ padding: "20px 2px", fontSize: 14 }}>

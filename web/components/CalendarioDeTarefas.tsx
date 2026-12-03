@@ -4,6 +4,7 @@
 
 import { useEffect, useState } from "react";
 import Calendario from "@/components/Calendario";
+import { PreviaDaTarefa } from "@/components/PreviaDaTarefa";
 import { useAvisar } from "@/components/Toasts";
 import { listMembers, listarDescendentes, updateTask, type ApiError, type Task } from "@/lib/api";
 import { dataParaTela } from "@/lib/baseTable";
@@ -26,6 +27,7 @@ export default function CalendarioDeTarefas({
   colunas,
   onAbrir,
   onAtualizada,
+  nomesDosProjetos,
 }: {
   /** As da tela, já filtradas como no kanban. */
   tarefas: Task[];
@@ -33,6 +35,8 @@ export default function CalendarioDeTarefas({
   onAbrir: (t: Task) => void;
   /** Uma tarefa de `tarefas` salva: a tela atualiza a lista dela. */
   onAtualizada: (t: Task) => void;
+  /** Para a prévia dizer o projeto. */
+  nomesDosProjetos?: ReadonlyMap<string, string>;
 }) {
   const avisar = useAvisar();
   // `null` = desligado.
@@ -110,6 +114,9 @@ export default function CalendarioDeTarefas({
       podeArrastar
       onSoltar={soltar}
       onAbrir={(i) => onAbrir(i.task)}
+      previa={(i) => (
+        <PreviaDaTarefa task={i.task} ctx={{ colunaPorId, nomesDasPessoas: nomes, nomesDosProjetos }} />
+      )}
       acimaDoSemData={
         <button
           type="button"

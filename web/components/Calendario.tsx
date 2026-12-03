@@ -8,6 +8,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight } from "lucide-react";
 import AnchoredPanel, { useAnchoredPanel } from "@/components/AnchoredPanel";
 import Avatar from "@/components/Avatar";
+import { ComPrevia } from "@/components/PreviaDaTarefa";
 import {
   NOME_DO_MES,
   andarJanela,
@@ -31,6 +32,7 @@ export default function Calendario<T extends ItemDoCalendario>({
   onSoltar,
   onAbrir,
   acimaDoSemData,
+  previa,
 }: {
   itens: readonly T[];
   podeArrastar: boolean;
@@ -39,6 +41,8 @@ export default function Calendario<T extends ItemDoCalendario>({
   onAbrir?: (item: T) => void;
   /** Controles no topo do painel "Sem data" (ex.: mostrar subtarefas). */
   acimaDoSemData?: ReactNode;
+  /** O balão ao parar o mouse no cartão; sem ele, nada. */
+  previa?: (item: T) => ReactNode;
 }) {
   const hoje = agoraNoWorkspace().data;
   const celular = useFaixaDeTela() === "celular";
@@ -84,9 +88,10 @@ export default function Calendario<T extends ItemDoCalendario>({
         onClick={() => onAbrir(item)}
       />
     );
-    return (
+    const li = (gatilho?: object) => (
       <li
         key={item.id}
+        {...gatilho}
         draggable={podeArrastar}
         onDragStart={(e) => e.dataTransfer.setData("text/plain", item.id)}
         className={`relative rounded-md border border-l-[3px] border-border px-1.5 text-ink ${
@@ -119,6 +124,13 @@ export default function Calendario<T extends ItemDoCalendario>({
           </>
         )}
       </li>
+    );
+    return previa ? (
+      <ComPrevia key={item.id} previa={previa(item)}>
+        {(g) => li(g)}
+      </ComPrevia>
+    ) : (
+      li()
     );
   }
 
