@@ -68,8 +68,6 @@ CODIGO_SEMANTICA_OBRIGATORIA = "coluna_semantica_obrigatoria"
 #: recusa em vez de aplicar parcialmente. Compara o conjunto, nao o tamanho.
 CODIGO_ORDEM_DIVERGENTE = "colunas_divergentes"
 
-#: Coluna do quadro padrao que ainda e a ponte (`legacy_status`) de um status.
-CODIGO_PONTE_OBRIGATORIA = "coluna_ponte_obrigatoria"
 
 #: O lote citou um `tmp:apelido` que nao esta em `criar`.
 CODIGO_TMP_DESCONHECIDO = "referencia_tmp_desconhecida"
@@ -734,7 +732,7 @@ class BoardService:
         Devolve quantas tarefas vivas foram movidas. Nao faz commit.
 
         Coluna com tarefa exige `destino_id`; alem disso o quadro tem de
-        continuar funcionando (ultimo alvo OPEN/DONE, ponte do quadro padrao).
+        continuar funcionando (ultimo alvo OPEN/DONE).
         As vivas passam pelo `TaskService.update`, uma a uma, para reaproveitar
         status, cascata e historico; se o ator nao puder editar alguma, tudo
         falha. As apagadas sao movidas direto: a FK `task_board_column` e
@@ -747,7 +745,6 @@ class BoardService:
 
         coluna = await self._coluna_do_quadro(quadro.id, column_id)
         colunas = await self._colunas_do_quadro(quadro.id)
-        self._assert_ponte_sobrevive(quadro, coluna)
         self._assert_semantica_sobrevive(coluna, colunas)
 
         vivas = await self._tarefas_da_coluna(coluna.id, apagadas=False)
@@ -872,31 +869,6 @@ class BoardService:
             if coluna.position != indice:
                 coluna.position = indice
         await self._session.flush()
-
-    @staticmethod
-    def _assert_ponte_sobrevive(quadro: Board, coluna: BoardColumn) -> None:
-        """Recusa apagar coluna com ponte (`legacy_status`) do quadro padrao.
-
-        `default_board_and_column_for_status` casa so pela ponte para decidir
-        onde nasce tarefa de topo; sem a coluna, criar tarefa naquele status
-        falha. Coluna sem ponte do quadro padrao pode ser apagada.
-        """
-        if quadro.is_default and coluna.legacy_status is not None:
-            raise ValidationError(
-                "Esta coluna e a origem de um status do sistema e nao pode ser "
-                "apagada do quadro geral.",
-                code=CODIGO_PONTE_OBRIGATORIA,
-                details={
-                    "board_id": str(quadro.id),
-                    "column_id": str(coluna.id),
-                    # Guarda contra None se a condicao acima mudar.
-                    "legacy_status": (
-                        coluna.legacy_status.value
-                        if coluna.legacy_status is not None
-                        else None
-                    ),
-                },
-            )
 
     @staticmethod
     def _nome_de_coluna_valido(nome: str) -> str:

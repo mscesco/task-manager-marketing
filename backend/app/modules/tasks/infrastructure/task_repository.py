@@ -262,6 +262,8 @@ class TaskRepository(BaseRepository[Task]):
         parent_task_id: uuid.UUID | None = None,
         root_only: bool = False,
         status: ColumnElement | None = None,
+        semantics: tuple[ColumnSemantic, ...] = (),
+        column_id: uuid.UUID | None = None,
         priority: ColumnElement | None = None,
         team_id: uuid.UUID | None = None,
         under_team_id: uuid.UUID | None = None,
@@ -303,6 +305,14 @@ class TaskRepository(BaseRepository[Task]):
             base = base.where(Task.parent_task_id == parent_task_id)
         if status is not None:
             base = base.where(Task.status == status)
+        if semantics:
+            base = base.where(
+                Task.column_id.in_(
+                    select(BoardColumn.id).where(BoardColumn.semantic.in_(semantics))
+                )
+            )
+        if column_id is not None:
+            base = base.where(Task.column_id == column_id)
         if priority is not None:
             base = base.where(Task.priority == priority)
         if team_id is not None:

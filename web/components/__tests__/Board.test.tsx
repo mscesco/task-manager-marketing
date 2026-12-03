@@ -133,6 +133,8 @@ function project(id: string, team_id: string | null): Project {
     title: `Projeto ${id}`,
     description: "",
     status: "ACTIVE" as Project["status"],
+    status_id: null,
+    status_option: null,
     start_date: null,
     due_date: null,
     completed_at: null,
@@ -1143,13 +1145,11 @@ describe("Board -- quadro avulso", () => {
     expect(screen.queryByLabelText("Editar colunas")).toBeNull();
   });
 
-  it("⚠️ no Quadro geral a coluna com PONTE nao oferece apagar", async () => {
-    // Coluna-ponte do geral não ganha "x" (derrubaria o lote no "Concluir edição").
+  it("no Quadro geral a coluna com ponte também oferece apagar", async () => {
     comAvulso([]);
     render(<Board acoesDoQuadro={null} title="Quadro geral" podeEditarColunas podeApagarColunas />);
     fireEvent.click(await screen.findByLabelText("Editar colunas"));
-    expect(screen.queryByLabelText("Apagar Em Andamento")).toBeNull();
-    expect(screen.getAllByText("não pode ser apagada").length).toBeGreaterThan(0);
+    expect(screen.getByLabelText("Apagar Em Andamento")).toBeTruthy();
   });
 
   it("⚠️ nome repetido barra no CONCLUIR, sem gastar pedido nenhum", async () => {

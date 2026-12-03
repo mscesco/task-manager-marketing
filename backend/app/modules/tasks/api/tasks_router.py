@@ -7,7 +7,7 @@ import uuid
 from fastapi import APIRouter, Depends, Query, status
 
 from app.core.deps import SessionDep, UoWDep
-from app.db.models.enums import PriorityLevel, TaskStatus
+from app.db.models.enums import ColumnSemantic, PriorityLevel, TaskStatus
 from app.modules.auth.api.dependencies import TenantContextDep, require_permission
 from app.modules.tasks.api.schemas import (
     ArchiveTaskResponse,
@@ -57,6 +57,11 @@ async def list_tasks(
     parent_task_id: uuid.UUID | None = None,
     root_only: bool = False,
     task_status: TaskStatus | None = Query(None, alias="status"),
+    semantic: list[ColumnSemantic] = Query(
+        default_factory=list,
+        description="Significado da coluna (repetivel, casa qualquer um).",
+    ),
+    column_id: uuid.UUID | None = None,
     priority: PriorityLevel | None = None,
     team_id: uuid.UUID | None = None,
     under_team_id: uuid.UUID | None = Query(
@@ -86,6 +91,8 @@ async def list_tasks(
             parent_task_id=parent_task_id,
             root_only=root_only,
             status=task_status,
+            semantics=tuple(semantic),
+            column_id=column_id,
             priority=priority,
             team_id=team_id,
             under_team_id=under_team_id,

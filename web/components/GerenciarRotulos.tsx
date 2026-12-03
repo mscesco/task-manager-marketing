@@ -1,21 +1,29 @@
 "use client";
-// Renomear, trocar a cor e apagar as categorias e tags do time raiz.
-// Criar é pelo projeto (`CampoDeRotulos`); aqui só se mantém a lista.
+// Renomear, trocar a cor e apagar as categorias, tags e status do time raiz.
+// Categoria e tag se criam pelo projeto (`CampoDeRotulos`); status, aqui.
 
 import { useEffect, useRef, useState } from "react";
-import { Trash2, X } from "lucide-react";
+import { ArrowDown, ArrowUp, Plus, Trash2, X } from "lucide-react";
 import CaixaDeDialogo from "@/components/CaixaDeDialogo";
 import { useAvisar } from "@/components/Toasts";
 import {
+  createProjectStatus,
   deleteProjectLabel,
+  deleteProjectStatus,
   listProjectLabels,
+  listProjectStatuses,
   updateProjectLabel,
+  updateProjectStatus,
   type ApiError,
   type BaseOptionColor,
   type ProjectLabel,
   type ProjectLabelKind,
+  type ProjectStatusOption,
 } from "@/lib/api";
 import { CORES_DE_OPCAO, NOME_DA_COR, corDaOpcao } from "@/lib/baseTable";
+import { SEMANTICAS, type ColumnSemantic } from "@/lib/coluna";
+
+const ROTULO_DO_SIGNIFICADO = new Map(SEMANTICAS.map((s) => [s.key, s.label]));
 
 const SECOES: { kind: ProjectLabelKind; titulo: string; nome: string }[] = [
   { kind: "categories", titulo: "Categorias", nome: "categoria" },
@@ -66,7 +74,7 @@ export default function GerenciarRotulos({
 
   return (
     <CaixaDeDialogo
-      ariaLabel="Categorias e tags"
+      ariaLabel="Categorias, tags e status"
       largura={520}
       caixaRef={caixaRef}
       acimaDeModal={false}
@@ -74,7 +82,7 @@ export default function GerenciarRotulos({
       onFundo={onFechar}
     >
       <div className="flex items-center justify-between">
-        <h2 className="m-0 text-lg font-bold">Categorias e tags</h2>
+        <h2 className="m-0 text-lg font-bold">Categorias, tags e status</h2>
         <button
           type="button"
           className="btn btn-ghost"
@@ -114,6 +122,7 @@ export default function GerenciarRotulos({
           </section>
         ))
       )}
+      <SecaoDeStatus teamId={teamId} usos={usos} onMudou={onMudou} onErro={(m) => avisar(m)} />
     </CaixaDeDialogo>
   );
 }
@@ -198,7 +207,7 @@ function LinhaDeRotulo({
         }}
       />
       <select
-        className="input w-[104px] shrink-0"
+        className="input w-[116px] shrink-0"
         aria-label={`Cor da ${nome} ${rotulo.name}`}
         value={rotulo.color}
         disabled={ocupado}
@@ -223,6 +232,250 @@ function LinhaDeRotulo({
       >
         <Trash2 size={14} aria-hidden="true" />
       </button>
+    </li>
+  );
+}
+
+/** Os status de projeto do time raiz: a ordem é a do seletor, e cada um tem um significado. */
+function SecaoDeStatus({
+  teamId,
+  usos,
+  onMudou,
+  onErro,
+}: {
+  teamId: string;
+  usos: ReadonlyMap<string, number>;
+  onMudou: () => void;
+  onErro: (msg: string) => void;
+}) {
+  const [lista, setLista] = useState<ProjectStatusOption[] | null>(null);
+  const [nome, setNome] = useState("");
+  const [significado, setSignificado] = useState<ColumnSemantic>("IN_PROGRESS");
+  const [ocupado, setOcupado] = useState(false);
+
+  function recarregar() {
+    return listProjectStatuses(teamId)
+      .then(setLista)
+      .catch((e: ApiError) => onErro(e.message || "Não consegui carregar os status."));
+  }
+  useEffect(() => {
+    recarregar();
+  }, [teamId]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Toda mudança volta do servidor: apagar e mover reordenam e podem trocar o padrão.
+  async function fazer(acao: () => Promise<unknown>, falha: string) {
+    setOcupado(true);
+    try {
+      await acao();
+      onMudou();
+    } catch (e) {
+      onErro((e as ApiError).message || falha);
+    } finally {
+      await recarregar();
+      setOcupado(false);
+    }
+  }
+
+  async function criar() {
+    const limpo = nome.trim();
+    if (!limpo) return;
+    await fazer(
+      () => createProjectStatus({ team_id: teamId, name: limpo, color: "gray", semantic: significado }),
+      "Não consegui criar o status.",
+    );
+    setNome("");
+  }
+
+  return (
+    <section aria-label="Status" className="mb-2">
+      <h3 className="m-0 mb-1 text-sm font-bold text-ink-soft">Status</h3>
+      <p className="muted m-0 mb-2 text-xs">
+        O tipo diz o que o status significa: <strong>Feito</strong> conclui o projeto. Projeto novo nasce no
+        primeiro de <strong>A fazer</strong>.
+      </p>
+      {!lista ? (
+        <p className="muted text-sm">Carregando…</p>
+      ) : (
+        <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
+          {lista.map((o, i) => (
+            <LinhaDeStatus
+              key={o.id}
+              opcao={o}
+              outros={lista.filter((x) => x.id !== o.id)}
+              usos={usos.get(o.id) ?? 0}
+              primeiro={i === 0}
+              ultimo={i === lista.length - 1}
+              ocupado={ocupado}
+              onMudar={(patch) => fazer(() => updateProjectStatus(o.id, patch), "Não consegui salvar o status.")}
+              onApagar={(destino) => fazer(() => deleteProjectStatus(o.id, destino), "Não consegui apagar o status.")}
+            />
+          ))}
+        </ul>
+      )}
+      <div className="mt-2 flex flex-wrap items-center gap-2">
+        <input
+          className="input min-w-0 flex-1 max-sm:basis-full"
+          aria-label="Nome do novo status"
+          placeholder="Novo status"
+          value={nome}
+          maxLength={60}
+          disabled={ocupado}
+          onChange={(e) => setNome(e.target.value)}
+          onKeyDown={(e) => e.key === "Enter" && criar()}
+        />
+        <select
+          className="input w-[120px] shrink-0"
+          aria-label="Tipo do novo status"
+          value={significado}
+          disabled={ocupado}
+          onChange={(e) => setSignificado(e.target.value as ColumnSemantic)}
+        >
+          {SEMANTICAS.map((s) => (
+            <option key={s.key} value={s.key}>
+              {s.label}
+            </option>
+          ))}
+        </select>
+        <button type="button" className="btn" disabled={ocupado || !nome.trim()} onClick={criar}>
+          <Plus size={14} aria-hidden /> Criar
+        </button>
+      </div>
+    </section>
+  );
+}
+
+function LinhaDeStatus({
+  opcao,
+  outros,
+  usos,
+  primeiro,
+  ultimo,
+  ocupado,
+  onMudar,
+  onApagar,
+}: {
+  opcao: ProjectStatusOption;
+  outros: ProjectStatusOption[];
+  usos: number;
+  primeiro: boolean;
+  ultimo: boolean;
+  ocupado: boolean;
+  onMudar: (patch: { name?: string; color?: BaseOptionColor; position?: number }) => void;
+  onApagar: (destino?: string) => void;
+}) {
+  const [texto, setTexto] = useState(opcao.name);
+  // Status em uso pergunta para onde vão os projetos antes de apagar.
+  const [escolhendoDestino, setEscolhendoDestino] = useState(false);
+  const [destino, setDestino] = useState(outros[0]?.id ?? "");
+  useEffect(() => setTexto(opcao.name), [opcao.name]);
+
+  function renomear() {
+    const limpo = texto.trim();
+    if (limpo && limpo !== opcao.name) onMudar({ name: limpo });
+    else setTexto(opcao.name);
+  }
+
+  function apagar() {
+    if (usos > 0) {
+      setEscolhendoDestino(true);
+      return;
+    }
+    if (window.confirm(`Apagar o status “${opcao.name}”?`)) onApagar();
+  }
+
+  return (
+    <li className="flex flex-col gap-1.5">
+      {/* No celular o nome fica numa linha e os controles quebram para a de baixo. */}
+      <div className="flex flex-wrap items-center gap-2">
+        <span aria-hidden className="size-3 shrink-0 rounded-full" style={{ background: corDaOpcao(opcao.color) }} />
+        <input
+          className="input min-w-0 flex-1 max-sm:basis-[calc(100%-1.25rem)]"
+          aria-label={`Nome do status ${opcao.name}`}
+          value={texto}
+          maxLength={60}
+          disabled={ocupado}
+          onChange={(e) => setTexto(e.target.value)}
+          onBlur={renomear}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") renomear();
+            else if (e.key === "Escape" && texto !== opcao.name) {
+              e.stopPropagation();
+              setTexto(opcao.name);
+            }
+          }}
+        />
+        <span className="w-16 shrink-0 text-xs text-ink-soft max-sm:w-auto" title="Tipo do status">
+          {ROTULO_DO_SIGNIFICADO.get(opcao.semantic)}
+        </span>
+        <select
+          className="input w-[116px] shrink-0 max-sm:w-[100px] max-sm:ml-auto"
+          aria-label={`Cor do status ${opcao.name}`}
+          value={opcao.color}
+          disabled={ocupado}
+          onChange={(e) => onMudar({ color: e.target.value as BaseOptionColor })}
+        >
+          {CORES_DE_OPCAO.map((c) => (
+            <option key={c} value={c}>
+              {NOME_DA_COR[c]}
+            </option>
+          ))}
+        </select>
+        <button
+          type="button"
+          className="btn btn-ghost"
+          style={{ padding: "4px 4px" }}
+          aria-label={`Subir o status ${opcao.name}`}
+          disabled={ocupado || primeiro}
+          onClick={() => onMudar({ position: opcao.position - 1 })}
+        >
+          <ArrowUp size={14} aria-hidden />
+        </button>
+        <button
+          type="button"
+          className="btn btn-ghost"
+          style={{ padding: "4px 4px" }}
+          aria-label={`Descer o status ${opcao.name}`}
+          disabled={ocupado || ultimo}
+          onClick={() => onMudar({ position: opcao.position + 1 })}
+        >
+          <ArrowDown size={14} aria-hidden />
+        </button>
+        <button
+          type="button"
+          className="btn btn-ghost text-danger"
+          style={{ padding: "4px 6px" }}
+          aria-label={`Apagar o status ${opcao.name}`}
+          disabled={ocupado}
+          onClick={apagar}
+        >
+          <Trash2 size={14} aria-hidden="true" />
+        </button>
+      </div>
+      {escolhendoDestino && (
+        <div className="ml-5 flex flex-wrap items-center gap-2 text-xs">
+          <label htmlFor={`destino-${opcao.id}`}>
+            {usos === 1 ? "1 projeto vai" : `${usos} projetos vão`} para
+          </label>
+          <select
+            id={`destino-${opcao.id}`}
+            className="input w-auto"
+            value={destino}
+            onChange={(e) => setDestino(e.target.value)}
+          >
+            {outros.map((o) => (
+              <option key={o.id} value={o.id}>
+                {o.name}
+              </option>
+            ))}
+          </select>
+          <button type="button" className="btn btn-danger" disabled={ocupado || !destino} onClick={() => onApagar(destino)}>
+            Apagar
+          </button>
+          <button type="button" className="btn btn-ghost" onClick={() => setEscolhendoDestino(false)}>
+            Cancelar
+          </button>
+        </div>
+      )}
     </li>
   );
 }

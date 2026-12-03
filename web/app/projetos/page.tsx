@@ -1,7 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import AppShell from "@/components/AppShell";
-import Badge from "@/components/Badge";
 import EmptyState from "@/components/EmptyState";
 import Card from "@/components/Card";
 import PageHeader from "@/components/PageHeader";
@@ -22,13 +21,12 @@ import {
   listTeamsAll,
   ApiError,
   type Project,
-  type ProjectStatus,
   type Team,
 } from "@/lib/api";
 import { rootsForPerson } from "@/lib/contextSwitcher";
 import { semMarcacao } from "@/lib/markdown";
 
-import { PROJECT_STATUS, PROJECT_STATUS_COLOR, PROJECT_STATUS_LABEL } from "@/lib/status";
+import SeletorDeStatusDoProjeto from "@/components/SeletorDeStatusDoProjeto";
 
 // Projeto e "pasta" -- tudo no time raiz, todos veem. Designar e so nas tasks.
 
@@ -48,7 +46,8 @@ function Projetos() {
   const [criando, setCriando] = useState(false);
   const [podeCriar, setPodeCriar] = useState(false);
   const [titulo, setTitulo] = useState("");
-  const [status, setStatus] = useState<ProjectStatus>("PLANNING");
+  // `null` até o seletor carregar os status do time escolhido.
+  const [statusId, setStatusId] = useState<string | null>(null);
   const [salvando, setSalvando] = useState(false);
   const [erroForm, setErroForm] = useState<string | null>(null);
   // Time raiz do projeto: com mais de um, a pessoa escolhe (adivinhar criaria no time errado).
@@ -105,13 +104,13 @@ function Projetos() {
     setSalvando(true);
     setErroForm(null);
     try {
-      const novo = await createProject({ title: t, status, team_id: rootId });
+      const novo = await createProject({ title: t, status_id: statusId ?? undefined, team_id: rootId });
       // Só entra na lista se for do time mostrado (`rootId` é sempre raiz).
       if (timeAtivo === null || rootId === timeAtivo) {
         setItems((prev) => [novo, ...(prev ?? [])]);
       }
       setTitulo("");
-      setStatus("PLANNING");
+      setStatusId(null);
       setCriando(false);
     } catch (e) {
       setErroForm((e as ApiError).message || "Não consegui criar o projeto.");
@@ -179,19 +178,19 @@ function Projetos() {
               }}
             />
           </div>
-          <div className="field">
-            <span className="label">Status</span>
-            <select
-              className="input"
-              value={status}
-              disabled={salvando}
-              onChange={(e) => setStatus(e.target.value as ProjectStatus)}
-            >
-              {PROJECT_STATUS.map((s) => (
-                <option key={s.key} value={s.key}>{s.label}</option>
-              ))}
-            </select>
-          </div>
+          {/* Os status são do time: sem time escolhido não há quais mostrar. */}
+          {rootId && (
+            <div className="field">
+              <span className="label">Status</span>
+              <SeletorDeStatusDoProjeto
+                key={rootId}
+                teamId={rootId}
+                valor={statusId}
+                onChange={setStatusId}
+                desabilitado={salvando}
+              />
+            </div>
+          )}
           {/* Só com dois ou mais times; com um, o valor já está escolhido. */}
           {roots.length > 1 && (
             <div className="field">
@@ -202,7 +201,10 @@ function Projetos() {
                 aria-label="Time do projeto"
                 value={rootId}
                 disabled={salvando}
-                onChange={(e) => setRootId(e.target.value)}
+                onChange={(e) => {
+                  setRootId(e.target.value);
+                  setStatusId(null);
+                }}
               >
                 {/* Opção vazia primeiro: nada pré-marcado; o botão fica desligado até escolher. */}
                 <option value="">— escolha o time —</option>
@@ -263,7 +265,7 @@ function Projetos() {
             {/* O catálogo é do time olhado; sem time escolhido não há qual mostrar. */}
             {timeAtivo && (podeCriar || items.some((p) => p.can_update)) && (
               <button type="button" className="btn" onClick={() => setGerenciando(true)}>
-                <Tags size={15} aria-hidden /> Categorias e tags
+                <Tags size={15} aria-hidden /> Categorias, tags e status
               </button>
             )}
           </div>
@@ -328,16 +330,18 @@ function CartaoDeProjeto({ p }: { p: Project }) {
       href={`/projetos/${p.id}`}
       className="flex min-h-[150px] flex-col gap-3 rounded-xl border border-border bg-surface p-[18px] text-ink no-underline transition-[transform,box-shadow] duration-200 hover:-translate-y-0.5 hover:shadow-[var(--glow)]"
       // Só a cor do filete é inline: vem do status.
-      style={{ borderTop: `3px solid ${PROJECT_STATUS_COLOR[p.status] || "var(--border)"}` }}
+      style={{ borderTop: `3px solid ${p.status_option ? corDaOpcao(p.status_option.color) : "var(--border)"}` }}
     >
       <span className="flex items-start gap-2.5">
         {/* `min-w-0` + truncagem: nome longo nao empurra o selo para fora. */}
         <strong className="min-w-0 flex-1 text-md font-bold leading-snug [display:-webkit-box] [-webkit-box-orient:vertical] [-webkit-line-clamp:2] overflow-hidden">
           {p.title}
         </strong>
-        <Badge tone="soft" size="sm" color={PROJECT_STATUS_COLOR[p.status]} className="shrink-0">
-          {PROJECT_STATUS_LABEL[p.status] || p.status}
-        </Badge>
+        {p.status_option && (
+          <span className="shrink-0">
+            <SeloDeRotulo rotulo={p.status_option} />
+          </span>
+        )}
       </span>
       {/* Resumo sem marcação: `**` e `##` numa linha cortada parecem defeito. */}
       {resumo && (

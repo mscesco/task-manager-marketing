@@ -9,17 +9,19 @@ from __future__ import annotations
 import uuid
 
 from fastapi import APIRouter, Depends, Query, status
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.deps import SessionDep, UoWDep
-from app.db.models import Project
-from app.db.models.enums import ProjectStatus
+from app.db.models import Project, ProjectStatusOption
+from app.db.models.enums import ColumnSemantic, ProjectStatus
 from app.modules.auth.api.dependencies import TenantContextDep, require_permission
 from app.modules.tasks.api.schemas import (
     ProjectCreateRequest,
     ProjectLabelResponse,
     ProjectListResponse,
     ProjectResponse,
+    ProjectStatusOptionResponse,
     ProjectUpdateRequest,
 )
 from app.modules.tasks.application.project_label_service import labels_for
@@ -35,16 +37,31 @@ router = APIRouter(prefix="/projects", tags=["projects"])
 
 
 async def _respostas(session: AsyncSession, projects: list[Project]) -> list[ProjectResponse]:
-    """ProjectResponse com a categoria e as tags de cada projeto."""
+    """ProjectResponse com a categoria, as tags e o status de cada projeto."""
     labels = await labels_for(session, projects)
+    ids = {p.status_id for p in projects if p.status_id is not None}
+    status_por_id = (
+        {
+            o.id: o
+            for o in (
+                await session.execute(
+                    select(ProjectStatusOption).where(ProjectStatusOption.id.in_(ids))
+                )
+            ).scalars()
+        }
+        if ids
+        else {}
+    )
     respostas = []
     for p in projects:
         categoria, tags = labels[p.id]
+        opcao = status_por_id.get(p.status_id) if p.status_id else None
         respostas.append(
             ProjectResponse.model_validate(p).model_copy(
                 update={
                     "category": categoria and ProjectLabelResponse.model_validate(categoria),
                     "tags": [ProjectLabelResponse.model_validate(t) for t in tags],
+                    "status_option": opcao and ProjectStatusOptionResponse.model_validate(opcao),
                 }
             )
         )
@@ -61,6 +78,11 @@ async def list_projects(
     page: int = Query(1, ge=1),
     size: int = Query(20, ge=1, le=100),
     project_status: ProjectStatus | None = Query(None, alias="status"),
+    status_id: uuid.UUID | None = None,
+    semantic: list[ColumnSemantic] = Query(
+        default_factory=list,
+        description="Significado do status (repetivel, casa qualquer um).",
+    ),
     include_archived: bool = False,
     team_id: uuid.UUID | None = Query(
         None,
@@ -78,6 +100,8 @@ async def list_projects(
         params=PageParams(page=page, size=size),
         filters=ProjectFilters(
             status=project_status,
+            status_id=status_id,
+            semantics=tuple(semantic),
             include_archived=include_archived,
             team_id=team_id,
         ),
@@ -127,6 +151,7 @@ async def create_project(
             team_id=payload.team_id,
             description=payload.description,
             status=payload.status,
+            status_id=payload.status_id,
             start_date=payload.start_date,
             due_date=payload.due_date,
             category_id=payload.category_id,
@@ -158,6 +183,7 @@ async def update_project(
             title=payload.title,
             description=payload.description,
             status=payload.status,
+            status_id=payload.status_id,
             start_date=payload.start_date,
             due_date=payload.due_date,
             set_category="category_id" in payload.model_fields_set,

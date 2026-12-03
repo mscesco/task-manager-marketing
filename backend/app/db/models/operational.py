@@ -11,6 +11,7 @@ import uuid
 from datetime import date, datetime, time
 
 from sqlalchemy import (
+    Boolean,
     CheckConstraint,
     Date,
     DateTime,
@@ -26,6 +27,7 @@ from sqlalchemy import (
 )
 from sqlalchemy.dialects.postgresql import UUID as PG_UUID
 from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.sql import text
 from sqlalchemy.types import UserDefinedType
 
 from app.db.base import Base
@@ -35,7 +37,7 @@ from app.db.mixins import (
     TimestampMixin,
     UUIDPrimaryKeyMixin,
 )
-from app.db.models.enums import PriorityLevel, ProjectStatus, TaskStatus
+from app.db.models.enums import ColumnSemantic, PriorityLevel, ProjectStatus, TaskStatus
 
 
 class Ltree(UserDefinedType):
@@ -73,10 +75,21 @@ class Project(
             ondelete="RESTRICT",
             name="project_category_fk",
         ),
+        ForeignKeyConstraint(
+            ["status_id", "workspace_id"],
+            ["project_status_option.id", "project_status_option.workspace_id"],
+            ondelete="RESTRICT",
+            name="project_status_option_fk",
+        ),
         # So o projeto apagado pode ficar sem time.
         CheckConstraint(
             "team_id IS NOT NULL OR deleted_at IS NOT NULL",
             name="project_team_required_when_common",
+        ),
+        # Pelo mesmo motivo: projeto apagado sem time nao tem raiz onde achar o status.
+        CheckConstraint(
+            "status_id IS NOT NULL OR deleted_at IS NOT NULL",
+            name="project_status_required_when_common",
         ),
     )
 
@@ -87,12 +100,15 @@ class Project(
     )
     title: Mapped[str] = mapped_column(String(255), nullable=False)
     description: Mapped[str] = mapped_column(Text, nullable=False)
+    #: Derivado de `status_id` (a ponte, ou o padrao do significado); fica para
+    #: a API e o n8n, que filtram e escrevem por ele.
     status: Mapped[ProjectStatus] = mapped_column(
         Enum(ProjectStatus, name="project_status", create_type=False),
         nullable=False,
         server_default=ProjectStatus.PLANNING.value,
         default=ProjectStatus.PLANNING,
     )
+    status_id: Mapped[uuid.UUID | None] = mapped_column(PG_UUID(as_uuid=True), nullable=True)
     start_date: Mapped[date | None] = mapped_column(Date, nullable=True)
     due_date: Mapped[date | None] = mapped_column(Date, nullable=True)
     completed_at: Mapped[datetime | None] = mapped_column(
@@ -151,6 +167,62 @@ class ProjectTag(_ProjectLabel, Base):
             ondelete="RESTRICT",
             name="project_tag_team",
         ),
+    )
+
+
+class ProjectStatusOption(UUIDPrimaryKeyMixin, TimestampMixin, Base):
+    """Status de projeto do time raiz. `semantic` e o que conta: DONE grava
+    `completed_at`, e os filtros entre times leem o significado."""
+
+    __tablename__ = "project_status_option"
+    __table_args__ = (
+        UniqueConstraint("id", "workspace_id", name="uq_project_status_option_id_workspace"),
+        UniqueConstraint("team_id", "name", name="uq_project_status_option_team_name"),
+        ForeignKeyConstraint(
+            ["team_id", "workspace_id"],
+            ["team.id", "team.workspace_id"],
+            ondelete="RESTRICT",
+            name="project_status_option_team",
+        ),
+        CheckConstraint("position >= 0", name="project_status_option_position_non_negative"),
+        # O status que o sistema escolhe sozinho para cada significado.
+        Index(
+            "project_status_option_um_alvo_por_semantica",
+            "team_id",
+            "semantic",
+            unique=True,
+            postgresql_where=text("is_default_target"),
+        ),
+        Index(
+            "project_status_option_uma_ponte_por_time",
+            "team_id",
+            "legacy_status",
+            unique=True,
+            postgresql_where=text("legacy_status IS NOT NULL"),
+        ),
+    )
+
+    workspace_id: Mapped[uuid.UUID] = mapped_column(
+        PG_UUID(as_uuid=True),
+        ForeignKey("workspace.id", ondelete="RESTRICT"),
+        nullable=False,
+    )
+    team_id: Mapped[uuid.UUID] = mapped_column(PG_UUID(as_uuid=True), nullable=False)
+    name: Mapped[str] = mapped_column(String(60), nullable=False)
+    #: Um nome de `OPTION_COLORS`.
+    color: Mapped[str] = mapped_column(String(16), nullable=False)
+    semantic: Mapped[ColumnSemantic] = mapped_column(
+        Enum(ColumnSemantic, name="column_semantic", create_type=False),
+        nullable=False,
+    )
+    position: Mapped[int] = mapped_column(Integer, nullable=False)
+    is_default_target: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, server_default=text("false"), default=False
+    )
+    #: O valor do ENUM antigo que este status representa; NULL nos criados por gente.
+    legacy_status: Mapped[ProjectStatus | None] = mapped_column(
+        Enum(ProjectStatus, name="project_status", create_type=False),
+        nullable=True,
     )
 
 

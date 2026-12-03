@@ -3,7 +3,7 @@
  * colunas chegarem, para não piscar concluídas que ninguém pediu.
  *
  * Fora daqui: drag-and-drop (jsdom não gera os eventos de ponteiro), aparência,
- * e a regra `colunasPadraoMinhasTarefas` (testada em `paridadeColuna.test.ts`).
+ * e a regra `semanticasPadrao` (testada em `paridadeColuna.test.ts`).
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -301,8 +301,8 @@ describe("minhas-tarefas -- fiacao da tela", () => {
   });
 
   // ------------------------------------------------------------------ 1c
-  it("os chips de filtro vem da API, com o NOME da coluna", async () => {
-    // Cai se os rótulos voltarem a sair de `STATUSES`, cravado no front.
+  it("os chips de filtro sao os quatro significados, nao as colunas", async () => {
+    // As colunas de cada quadro nao batem; o significado vale em todos.
     montarApi([item({ id: "t1", title: "Uma tarefa" })]);
 
     render(<MinhasTarefasPage />);
@@ -310,18 +310,29 @@ describe("minhas-tarefas -- fiacao da tela", () => {
       expect(screen.getByText("Uma tarefa")).toBeTruthy();
     });
 
-    // ⚠️ Mira no BOTÃO: "Em Andamento" aparece também como rótulo da linha, e
-    // `getByText` estouraria com "Found multiple elements".
-    const chip = (nome: string) => screen.getByRole("button", { name: nome });
+    for (const nome of ["A fazer", "Fazendo", "Feito", "Cancelado"]) {
+      expect(screen.getByRole("button", { name: nome })).toBeTruthy();
+    }
+    expect(screen.queryByRole("button", { name: "Em Andamento" })).toBeNull();
+  });
 
-    // Os tres nomes da fixture, que NAO sao os 8 status do `STATUSES`.
-    expect(chip("Em Andamento")).toBeTruthy();
-    expect(chip("Cancelado")).toBeTruthy();
-    expect(chip("Concluído")).toBeTruthy();
+  it("desligar Fazendo esconde a tarefa em andamento e deixa a cancelada", async () => {
+    montarApi([
+      item({ id: "t1", title: "Em andamento", status: "IN_PROGRESS", column_id: "col-progress" }),
+      item({ id: "t3", title: "Cancelada", status: "CANCELLED", column_id: "col-cancel" }),
+    ]);
 
-    // E o contrario: um rotulo que so existiria se a tela ainda lesse
-    // `STATUSES` (a fixture nao tem coluna "Backlog").
-    expect(screen.queryByRole("button", { name: "Backlog" })).toBeNull();
+    render(<MinhasTarefasPage />);
+    await waitFor(() => {
+      expect(screen.getByText("Em andamento")).toBeTruthy();
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "Fazendo" }));
+
+    await waitFor(() => {
+      expect(screen.queryByText("Em andamento")).toBeNull();
+    });
+    expect(screen.getByText("Cancelada")).toBeTruthy();
   });
 
   // ------------------------------------------------------------------ 2

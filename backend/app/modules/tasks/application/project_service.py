@@ -9,19 +9,23 @@ from __future__ import annotations
 
 import uuid
 from dataclasses import dataclass
-from datetime import UTC, date, datetime
+from datetime import date
 
-from sqlalchemy import func, update
+from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.logging import get_logger
 from app.core.tenant import require_tenant
-from app.db.models import Project, Task
-from app.db.models.enums import ProjectStatus
+from app.db.models import Project, ProjectStatusOption, Task
+from app.db.models.enums import ColumnSemantic, ProjectStatus
 from app.modules.auth.domain import team_scope
 from app.modules.tasks.application.project_label_service import (
     set_category,
     set_tags,
+)
+from app.modules.tasks.application.project_status_service import (
+    apply_status,
+    resolve_status,
 )
 from app.modules.tasks.domain.dates import validate_dates
 from app.modules.tasks.infrastructure.project_repository import ProjectRepository
@@ -44,7 +48,9 @@ class CreateProjectCommand:
     title: str
     team_id: uuid.UUID
     description: str = ""
-    status: ProjectStatus = ProjectStatus.PLANNING
+    #: `status_id` ganha de `status` (o ENUM antigo); sem os dois, o alvo de A fazer.
+    status: ProjectStatus | None = None
+    status_id: uuid.UUID | None = None
     start_date: date | None = None
     due_date: date | None = None
     category_id: uuid.UUID | None = None
@@ -58,6 +64,7 @@ class UpdateProjectCommand:
     title: str | None = None
     description: str | None = None
     status: ProjectStatus | None = None
+    status_id: uuid.UUID | None = None
     start_date: date | None = None
     due_date: date | None = None
     #: `category_id` so vale com `set_category` (None ali tira a categoria).
@@ -71,6 +78,9 @@ class ProjectFilters:
     """Filtros de listagem."""
 
     status: ProjectStatus | None = None
+    status_id: uuid.UUID | None = None
+    #: Pelo significado do status; varios valores casam por OU.
+    semantics: tuple[ColumnSemantic, ...] = ()
     #: Nenhuma rota grava mais `is_archived=True`; o filtro segue porque o front manda.
     include_archived: bool = False
     #: Recorte por time: casa o time e seus descendentes. ``None`` = so a lente.
@@ -122,14 +132,20 @@ class ProjectService:
         project = Project(
             title=title,
             description=command.description,
-            status=command.status,
             start_date=command.start_date,
             due_date=command.due_date,
             created_by=tenant.user_id,
             team_id=command.team_id,
         )
-        if command.status == ProjectStatus.COMPLETED:
-            project.completed_at = datetime.now(UTC)
+        apply_status(
+            project,
+            await resolve_status(
+                self._session,
+                root_id=team_scope.root_of(command.team_id, tenant.team_tree),
+                status_id=command.status_id,
+                legacy=command.status,
+            ),
+        )
 
         # workspace_id e injetado pelo BaseRepository.add.
         self._repo.add(project)
@@ -179,6 +195,16 @@ class ProjectService:
         extra_filters = []
         if filters.status is not None:
             extra_filters.append(Project.status == filters.status)
+        if filters.status_id is not None:
+            extra_filters.append(Project.status_id == filters.status_id)
+        if filters.semantics:
+            extra_filters.append(
+                Project.status_id.in_(
+                    select(ProjectStatusOption.id).where(
+                        ProjectStatusOption.semantic.in_(filters.semantics)
+                    )
+                )
+            )
         if not filters.include_archived:
             extra_filters.append(Project.is_archived.is_(False))
 
@@ -215,8 +241,8 @@ class ProjectService:
             - title e normalizado com strip() se vier;
             - start_date <= due_date sobre o estado RESULTANTE
               (apos o merge);
-            - transicao para COMPLETED -> seta completed_at;
-            - transicao saindo de COMPLETED -> limpa completed_at.
+            - entrar num status de significado Feito seta completed_at;
+              sair dele limpa.
 
         Erros:
             EntityNotFoundError -- projeto nao existe.
@@ -243,12 +269,15 @@ class ProjectService:
         if command.tag_ids is not None:
             await set_tags(self._session, project, list(command.tag_ids))
 
-        if command.status is not None and command.status != project.status:
-            if command.status == ProjectStatus.COMPLETED:
-                project.completed_at = datetime.now(UTC)
-            elif project.status == ProjectStatus.COMPLETED:
-                project.completed_at = None
-            project.status = command.status
+        if command.status_id is not None or command.status is not None:
+            option = await resolve_status(
+                self._session,
+                root_id=team_scope.root_of(project.team_id, require_tenant().team_tree),
+                status_id=command.status_id,
+                legacy=command.status,
+            )
+            if option.id != project.status_id:
+                apply_status(project, option)
 
         if command.start_date is not None:
             project.start_date = command.start_date

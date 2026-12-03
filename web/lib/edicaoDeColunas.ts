@@ -49,18 +49,7 @@ const NOME_DA_SEMANTICA: Record<string, string> = {
 export function impedimentoDeExclusao(
   coluna: Coluna,
   todas: readonly Coluna[],
-  /** O quadro é o padrão do time; só nele a coluna-ponte é intocável. */
-  quadroPadrao = false,
 ): ImpedimentoDeExclusao | null {
-  // Espelha `BoardService._assert_ponte_sobrevive`.
-  if (quadroPadrao && coluna.is_status_bridge) {
-    return {
-      semantica: coluna.semantic,
-      motivo:
-        "Esta coluna é a origem de um status do sistema e não pode ser " +
-        "apagada do quadro geral.",
-    };
-  }
   if (!SEMANTICAS_OBRIGATORIAS.includes(coluna.semantic as "OPEN" | "DONE")) {
     return null;
   }

@@ -13,6 +13,7 @@ from app.core.logging import get_logger
 from app.core.tenant import require_tenant
 from app.db.models import Team, UserTeam, UserTeamRole, Workspace
 from app.modules.tasks.application.board_service import BoardService
+from app.modules.tasks.application.project_status_service import seed_project_statuses
 from app.modules.tasks.domain.board_defaults import COLUNAS_BASE
 from app.modules.tasks.domain.history import build_archived_entry
 from app.modules.tasks.infrastructure.task_repository import TaskRepository
@@ -174,6 +175,9 @@ class TeamService:
                 # Quatro colunas. Status sem coluna propria cai no alvo da
                 # semantica (`default_board_and_column_for_status`).
                 colunas=COLUNAS_BASE,
+            )
+            await seed_project_statuses(
+                self._repo.session, workspace_id=team.workspace_id, team_id=team.id
             )
 
         logger.info("team.created", team_id=str(team.id), slug=slug)

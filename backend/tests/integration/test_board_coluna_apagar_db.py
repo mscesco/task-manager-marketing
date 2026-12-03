@@ -31,7 +31,6 @@ from sqlalchemy import select
 from app.db.models.boards import Board, BoardColumn
 from app.db.models.enums import ColumnSemantic, TaskStatus
 from app.modules.tasks.application.board_service import (
-    CODIGO_PONTE_OBRIGATORIA,
     CODIGO_SEM_DESTINO,
     CODIGO_SEMANTICA_OBRIGATORIA,
     BoardService,
@@ -590,40 +589,6 @@ async def test_a_contagem_alcanca_o_quadro_do_PROPRIO_subtime(db) -> None:
 
 
 # ------------------------------------------------------------ autorizacao
-
-
-async def test_NAO_apaga_coluna_COM_PONTE_do_quadro_geral(db) -> None:
-    """Recusa apagar coluna que ainda e a PONTE de um status:
-    `default_board_and_column_for_status` resolve onde nasce toda tarefa de
-    topo e casa so por `legacy_status`, sem degrau de semantica.
-
-    ⚠️ E `_assert_semantica_sobrevive` NAO PEGARIA ESTE CASO. "Bloqueado" e
-    `IN_PROGRESS` e nao e alvo de nada; apagando, `Em Andamento` continua
-    cobrindo a semantica. A quebra apareceria so depois, em quem criasse tarefa
-    de topo com status `BLOCKED`.
-    """
-    ws, raiz, sub_a, sub_b, user, arvore = await _mundo(db)
-    geral = (
-        await db.execute(
-            select(Board).where(
-                Board.team_id == raiz, Board.is_default.is_(True)
-            )
-        )
-    ).scalar_one()
-    alguma = _por_nome(await _colunas(db, geral.id), "Bloqueado")
-
-    # ⚠️ ADMIN de organizacao: a recusa e sobre o QUADRO, e nao sobre quem pede.
-    with acting_as(**_ctx(ws, user, arvore, org_role="ADMIN")):
-        with pytest.raises(ValidationError) as erro:
-            await BoardService(db).apagar_coluna(
-                board_id=geral.id, column_id=alguma.id, destino_id=None
-            )
-    # ⚠️ O `code` e o que a tela le para esconder o "x" antes do clique.
-    assert erro.value.code == CODIGO_PONTE_OBRIGATORIA
-
-    # ⚠️ AS OITO CONTINUAM LA, e esta afirmacao so cabe no teste de SERVICO: no
-    # HTTP o rollback ao SAVEPOINT levaria a fixture junto.
-    assert len(await _colunas(db, geral.id)) == 8
 
 
 async def test_APAGA_coluna_SEM_ponte_do_quadro_geral(db) -> None:

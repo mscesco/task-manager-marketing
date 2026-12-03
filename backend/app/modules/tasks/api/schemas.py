@@ -10,6 +10,7 @@ from __future__ import annotations
 import uuid
 from datetime import date, datetime, time
 from enum import Enum
+from typing import Literal
 
 from pydantic import BaseModel, Field, computed_field
 
@@ -53,6 +54,37 @@ class ProjectLabelUpdateRequest(BaseModel):
     color: str | None = Field(default=None, max_length=16)
 
 
+class ProjectStatusOptionResponse(BaseModel):
+    """Um status de projeto do time raiz."""
+
+    model_config = {"from_attributes": True}
+
+    id: uuid.UUID
+    team_id: uuid.UUID
+    name: str
+    color: str
+    semantic: ColumnSemantic
+    position: int
+    is_default_target: bool
+
+
+class ProjectStatusOptionCreateRequest(BaseModel):
+    """`team_id` pode ser um subtime: o catalogo e sempre o da raiz dele."""
+
+    team_id: uuid.UUID
+    name: str = Field(min_length=1, max_length=60)
+    color: str = Field(default="gray", max_length=16)
+    semantic: ColumnSemantic
+
+
+class ProjectStatusOptionUpdateRequest(BaseModel):
+    name: str | None = Field(default=None, min_length=1, max_length=60)
+    color: str | None = Field(default=None, max_length=16)
+    #: So `true`: o alvo troca de status, nunca fica sem.
+    is_default_target: Literal[True] | None = None
+    position: int | None = Field(default=None, ge=0)
+
+
 class ProjectResponse(BaseModel):
     """Representacao de um projeto na API."""
 
@@ -62,7 +94,9 @@ class ProjectResponse(BaseModel):
     workspace_id: uuid.UUID
     title: str
     description: str
+    #: Derivado de `status_id`; continua para quem integra pelo ENUM antigo.
     status: ProjectStatus
+    status_id: uuid.UUID | None
     start_date: date | None
     due_date: date | None
     completed_at: datetime | None
@@ -74,6 +108,7 @@ class ProjectResponse(BaseModel):
     # Montados pelo router (`labels_for`): o model nao tem esses atributos.
     category: ProjectLabelResponse | None = None
     tags: list[ProjectLabelResponse] = []
+    status_option: ProjectStatusOptionResponse | None = None
 
     # Permissao no time do projeto, nao o papel global do `/auth/me`.
     @computed_field  # type: ignore[prop-decorator]
@@ -93,7 +128,9 @@ class ProjectCreateRequest(BaseModel):
     title: str = Field(min_length=1, max_length=255)
     team_id: uuid.UUID
     description: str = Field(default="", max_length=_DESCRIPTION_MAX)
-    status: ProjectStatus = ProjectStatus.PLANNING
+    #: `status_id` ganha; sem os dois, o status padrao de A fazer do time.
+    status: ProjectStatus | None = None
+    status_id: uuid.UUID | None = None
     start_date: date | None = None
     due_date: date | None = None
     category_id: uuid.UUID | None = None
@@ -106,6 +143,7 @@ class ProjectUpdateRequest(BaseModel):
     title: str | None = Field(default=None, min_length=1, max_length=255)
     description: str | None = Field(default=None, max_length=_DESCRIPTION_MAX)
     status: ProjectStatus | None = None
+    status_id: uuid.UUID | None = None
     start_date: date | None = None
     due_date: date | None = None
     #: `null` tira a categoria; ausente nao mexe (o router olha o `model_fields_set`).

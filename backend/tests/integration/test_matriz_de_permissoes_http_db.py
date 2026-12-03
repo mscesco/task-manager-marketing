@@ -39,12 +39,13 @@ from app.core.tenant import Membership, TenantContext
 from app.db.models import (
     BaseTable,
     ProjectCategory,
+    ProjectStatusOption,
     ProjectTag,
     Solicitation,
     User,
 )
 from app.db.models.boards import Board, BoardColumn
-from app.db.models.enums import TaskStatus
+from app.db.models.enums import ColumnSemantic, TaskStatus
 from app.modules.auth.domain.permissions import permissions_for_actor
 from app.modules.solicitations.application.form_service import (
     SolicitationFormService,
@@ -231,6 +232,15 @@ async def _mundo(db) -> dict:
         db.add(rotulo)
         await db.flush()
         rotulos[chave] = rotulo.id
+    for chave, time in (("status_mkt", mkt), ("status_com", com)):
+        # Sem projeto e sem ser alvo: apagar nao esbarra em regra, so em permissao.
+        status = ProjectStatusOption(
+            workspace_id=ws, team_id=time, name="R", color="gray",
+            semantic=ColumnSemantic.IN_PROGRESS, position=9,
+        )
+        db.add(status)
+        await db.flush()
+        rotulos[chave] = status.id
 
     # --- formularios pelo servico, e uma solicitacao cada
     with acting_as(workspace_id=ws, user_id=admin, team_tree=arvore, org_role="ADMIN"):
@@ -773,18 +783,18 @@ MATRIZ: tuple[Linha, ...] = (
     Linha("project.delete", "do Comercial", "delete", f"{T}/projects/{{projeto_com}}",
           None,
           (OK, NEGADO, OCULTO, NEGADO, NEGADO, NEGADO)),
-    # ---------------------------------------------------------- categoria e tag
+    # ---------------------------------------------------- categoria, tag e status
     # Sem verbo proprio: `project.update` no time raiz (ver acima). Fora da lente,
     # criar e 422 (como `project.create`) e editar/apagar e 404.
     *(
         linha
-        for tipo, chave in (("categories", "cat"), ("tags", "tag"))
+        for tipo, chave in (("categories", "cat"), ("tags", "tag"), ("statuses", "status"))
         for linha in (
             Linha(f"project.{tipo}", "criar no Marketing", "post", f"{T}/project-{tipo}",
-                  {"team_id": "{mkt}", "name": "Nova"},
+                  {"team_id": "{mkt}", "name": "Nova", "semantic": "OPEN"},
                   (OK, OK, OK, OK, NEGADO, OK)),
             Linha(f"project.{tipo}", "criar no Comercial", "post", f"{T}/project-{tipo}",
-                  {"team_id": "{com}", "name": "Nova"},
+                  {"team_id": "{com}", "name": "Nova", "semantic": "OPEN"},
                   (OK, OK, 422, 422, 422, NEGADO)),
             Linha(f"project.{tipo}", "renomear do Marketing", "patch",
                   f"{T}/project-{tipo}/{{{chave}_mkt}}", {"name": "Outro"},

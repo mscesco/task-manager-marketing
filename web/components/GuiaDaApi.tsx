@@ -55,6 +55,10 @@ export default function GuiaDaApi({ irPara }: { irPara: (aba: "chaves" | "refere
         </p>
         <Codigo>{`curl "${base}/api/v1/tasks?under_team_id=ID_DO_TIME&size=100" \\
   -H "Authorization: Bearer tm_SUA_CHAVE"`}</Codigo>
+        <p className="muted m-0 text-xs">
+          Para filtrar pela etapa, use <code>semantic</code> (<code>OPEN</code>, <code>IN_PROGRESS</code>,{" "}
+          <code>DONE</code>, <code>CANCELLED</code>; pode repetir) ou <code>column_id</code>.
+        </p>
         <p className="m-0">
           Os quadros que você vê, com as colunas de cada um (o <code>id</code> da coluna serve para
           mover):

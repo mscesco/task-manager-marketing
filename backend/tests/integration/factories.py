@@ -10,7 +10,7 @@ from __future__ import annotations
 import uuid
 from datetime import UTC, datetime
 
-from sqlalchemy import text
+from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.models import (
@@ -19,6 +19,7 @@ from app.db.models import (
     BaseTable,
     BaseView,
     Project,
+    ProjectStatusOption,
     Task,
     Team,
     User,
@@ -26,8 +27,9 @@ from app.db.models import (
     Workspace,
 )
 from app.db.models.boards import Board, BoardColumn
-from app.db.models.enums import TaskStatus
+from app.db.models.enums import ProjectStatus, TaskStatus
 from app.modules.tasks.application.board_service import BoardService
+from app.modules.tasks.application.project_status_service import seed_project_statuses
 from app.modules.tasks.domain.board_defaults import (
     COLUNAS_PADRAO,
     ColunaPadrao,
@@ -97,6 +99,7 @@ async def make_team(
             workspace_id=workspace_id, team_id=tid,
             colunas=COLUNAS_PADRAO,
         )
+        await seed_project_statuses(db, workspace_id=workspace_id, team_id=tid)
     return tid
 
 
@@ -182,6 +185,23 @@ async def make_project(
     title: str = "Projeto",
 ) -> uuid.UUID:
     pid = uuid.uuid4()
+    # Nasce no status padrao de A fazer da raiz, como no `ProjectService`.
+    raiz = team_id
+    while raiz is not None:
+        pai = (await db.execute(select(Team.parent_team_id).where(Team.id == raiz))).scalar_one()
+        if pai is None:
+            break
+        raiz = pai
+    status_id = None
+    if raiz is not None:
+        status_id = (
+            await db.execute(
+                select(ProjectStatusOption.id).where(
+                    ProjectStatusOption.team_id == raiz,
+                    ProjectStatusOption.legacy_status == ProjectStatus.PLANNING,
+                )
+            )
+        ).scalar_one()
     db.add(
         Project(
             id=pid,
@@ -190,6 +210,7 @@ async def make_project(
             description="",
             created_by=created_by,
             team_id=team_id,
+            status_id=status_id,
         )
     )
     await db.flush()

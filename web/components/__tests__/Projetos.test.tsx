@@ -60,6 +60,8 @@ function projeto(over: Partial<Project> & { id: string; title: string }): Projec
   return {
     description: "",
     status: "PLANNING",
+    status_id: null,
+    status_option: null,
     start_date: null,
     due_date: null,
     completed_at: null,
