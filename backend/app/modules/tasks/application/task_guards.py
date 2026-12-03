@@ -178,6 +178,31 @@ async def user_ids_that_can_view_tasks(
     return alcance
 
 
+async def user_ids_reaching_root(
+    session: AsyncSession, *, user_ids: set[uuid.UUID], root_id: uuid.UUID
+) -> set[uuid.UUID]:
+    """Quais destes usuarios estao ativos e enxergam algum time da arvore de `root_id`.
+
+    Para o modelo de tarefa, que ainda nao tem time de destino.
+    """
+    if not user_ids:
+        return set()
+    tenant = require_tenant()
+    vinculos = await MembershipRepository(session).get_memberships(
+        user_ids=list(user_ids), workspace_id=tenant.workspace_id
+    )
+    arvore = await _arvore_de_times(session)
+    times_da_raiz = {root_id} | team_scope.descendants(root_id, arvore)
+    alcancam: set[uuid.UUID] = set()
+    for uid in user_ids:
+        lente = _lente_de(vinculos.get(uid), arvore)
+        if lente is _SEM_ACESSO:
+            continue
+        if lente is None or times_da_raiz & lente:  # type: ignore[operator]
+            alcancam.add(uid)
+    return alcancam
+
+
 async def user_can_view_team(
     session: AsyncSession, *, team_id: uuid.UUID, user_id: uuid.UUID
 ) -> bool:

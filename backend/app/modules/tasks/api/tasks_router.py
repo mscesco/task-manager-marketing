@@ -16,6 +16,7 @@ from app.modules.tasks.api.schemas import (
     TaskDetailResponse,
     TaskDuplicateRequest,
     TaskDuplicateResponse,
+    TaskFromTemplateRequest,
     TaskListItem,
     TaskListResponse,
     TaskMoveRequest,
@@ -37,6 +38,7 @@ from app.modules.tasks.application.task_service import (
     TaskService,
     UpdateTaskCommand,
 )
+from app.modules.tasks.application.task_template_service import TaskTemplateService
 from app.modules.tasks.infrastructure.task_repository import TaskRepository
 from app.shared.exceptions.base import ValidationError
 from app.shared.pagination import PageParams
@@ -182,6 +184,32 @@ async def create_task(
         )
     )
     # Le do banco o que foi gravado, na mesma transacao, em vez de ecoar o payload.
+    assignee_ids = await CollaborationService(uow.session).assignee_ids_for(task)
+    await uow.commit()
+    return TaskListItem.model_validate(task).model_copy(
+        update={"assignee_ids": assignee_ids}
+    )
+
+
+@router.post(
+    "/from-template",
+    response_model=TaskListItem,
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(require_permission("task.create"))],
+)
+async def create_task_from_template(
+    payload: TaskFromTemplateRequest, uow: UoWDep
+) -> TaskListItem:
+    """Cria a tarefa e as subtarefas de um modelo. Devolve a principal."""
+    task = await TaskTemplateService(uow.session).create_task(
+        template_id=payload.template_id,
+        team_id=payload.team_id,
+        board_id=payload.board_id,
+        project_id=payload.project_id,
+        base_date=payload.base_date,
+        tree=payload.tree.model_dump(mode="json") if payload.tree else None,
+        assignee_ids=payload.assignee_ids,
+    )
     assignee_ids = await CollaborationService(uow.session).assignee_ids_for(task)
     await uow.commit()
     return TaskListItem.model_validate(task).model_copy(

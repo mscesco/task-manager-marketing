@@ -38,6 +38,8 @@ class FormUpdateRequest(BaseModel):
     phone_label: str | None = Field(default=None, max_length=60)
     department_label: str | None = Field(default=None, max_length=60)
     polo_label: str | None = Field(default=None, max_length=60)
+    #: O modelo que o "Criar tarefa" da triagem usa; `null` solta.
+    task_template_id: uuid.UUID | None = None
 
 
 class PublicarRequest(BaseModel):
@@ -161,6 +163,7 @@ class FormResponse(BaseModel):
     phone_label: str | None = None
     department_label: str | None = None
     polo_label: str | None = None
+    task_template_id: uuid.UUID | None = None
 
 
 class FormDetailResponse(FormResponse):

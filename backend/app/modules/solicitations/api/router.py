@@ -163,6 +163,7 @@ async def list_solicitations(
     rotulos = await service.rotulos_de_categoria(todos)
     titulos = await service.titulos_das_tarefas(todos)
     formularios = await service.titulos_dos_formularios(todos)
+    modelos = await service.modelos_dos_formularios(todos)
 
     def _com_rotulo(item) -> BatchItemResponse:
         resposta = BatchItemResponse.model_validate(item)
@@ -192,6 +193,7 @@ async def list_solicitations(
                 # Um envio e de um formulario so: todos os itens tem o mesmo.
                 form_id=lote.items[0].form_id,
                 form_title=formularios.get(lote.items[0].form_id),
+                form_task_template_id=modelos.get(lote.items[0].form_id),
                 items=[_com_rotulo(item) for item in lote.items],
             )
             for lote in lotes
@@ -273,6 +275,8 @@ async def criar_tarefa_da_solicitacao(
             solicitation_id=solicitation_id,
             board_id=payload.board_id,
             assignee_ids=payload.assignee_ids,
+            tree=payload.tree.model_dump(mode="json") if payload.tree else None,
+            base_date=payload.base_date,
         ),
     )
     return TarefaCriadaResponse(

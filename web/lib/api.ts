@@ -523,6 +523,8 @@ export type Team = {
   can_create_base?: boolean;
   // Pode criar formulário de solicitação neste time (subtime vale)? Ausente = "não".
   can_create_form?: boolean;
+  // Pode criar e editar os modelos de tarefa deste time (só time raiz)? Ausente = "não".
+  can_manage_templates?: boolean;
 };
 
 type TeamListResponse = { items: Team[]; total: number };
@@ -1686,6 +1688,76 @@ export async function deleteProjectLabel(kind: ProjectLabelKind, id: string): Pr
   await api<void>(`/api/v1/project-${kind}/${id}`, { method: "DELETE" });
 }
 
+// ---- Modelos de tarefa: catálogo do time raiz. Não são tarefas.
+
+/** Uma tarefa do modelo; os prazos são dias corridos a partir do dia de partida. */
+export type TemplateNode = {
+  title: string;
+  description: string;
+  start_offset: number | null;
+  due_offset: number | null;
+  assignee_ids: string[];
+  links: { title: string; url: string }[];
+  children: TemplateNode[];
+};
+
+export type TaskTemplate = {
+  id: string;
+  team_id: string;
+  name: string;
+  tree: TemplateNode;
+  created_by: string;
+  created_at: string;
+  updated_at: string;
+  can_update: boolean;
+};
+
+export async function listTaskTemplates(teamId: string | null): Promise<TaskTemplate[]> {
+  const q = teamId ? `?team_id=${encodeURIComponent(teamId)}` : "";
+  return api<TaskTemplate[]>(`/api/v1/task-templates${q}`);
+}
+
+export async function getTaskTemplate(id: string): Promise<TaskTemplate> {
+  return api<TaskTemplate>(`/api/v1/task-templates/${id}`);
+}
+
+export async function createTaskTemplate(input: {
+  team_id: string;
+  name: string;
+  tree: TemplateNode;
+}): Promise<TaskTemplate> {
+  return api<TaskTemplate>("/api/v1/task-templates", { method: "POST", body: input });
+}
+
+export async function updateTaskTemplate(
+  id: string,
+  patch: { name?: string; tree?: TemplateNode },
+): Promise<TaskTemplate> {
+  return api<TaskTemplate>(`/api/v1/task-templates/${id}`, { method: "PATCH", body: patch });
+}
+
+/** O formulário que usava o modelo volta a criar tarefa simples. */
+export async function deleteTaskTemplate(id: string): Promise<void> {
+  await api<void>(`/api/v1/task-templates/${id}`, { method: "DELETE" });
+}
+
+/** "Salvar como modelo": o rascunho para revisar; não grava. */
+export async function draftTemplateFromTask(taskId: string): Promise<{ name: string; tree: TemplateNode }> {
+  return api(`/api/v1/task-templates/from-task/${taskId}`, { method: "POST" });
+}
+
+export async function createTaskFromTemplate(input: {
+  template_id: string;
+  team_id: string;
+  board_id?: string | null;
+  project_id?: string | null;
+  base_date?: string;
+  tree?: TemplateNode;
+  assignee_ids?: string[];
+}): Promise<Task> {
+  return api<Task>("/api/v1/tasks/from-template", { method: "POST", body: input });
+}
+
 // ---- Chaves de API (Spec 065): da própria pessoa, só com o login da tela.
 
 export type ApiKey = {
@@ -2114,6 +2186,8 @@ export type Formulario = {
   phone_label: string | null;
   department_label: string | null;
   polo_label: string | null;
+  /** O modelo que o "Criar tarefa" da triagem usa; `null` = tarefa simples. */
+  task_template_id: string | null;
 };
 
 /** Os formulários de um time. `teamId` obrigatório, `null` é resposta: daqui se abre o editor, e editar formulário de outro time muda a porta pública dele. */
@@ -2157,6 +2231,7 @@ export async function renomearFormulario(
     phone_label?: string | null;
     department_label?: string | null;
     polo_label?: string | null;
+    task_template_id?: string | null;
   }
 ): Promise<Formulario> {
   return api<Formulario>(`/api/v1/solicitacoes/formularios/${id}`, {
@@ -2486,6 +2561,8 @@ export type Batch = {
   /** Por qual formulário o envio entrou; `null` = pedido de antes de existir formulário por time. */
   form_id?: string | null;
   form_title?: string | null;
+  /** Com modelo, "Criar tarefa" abre a árvore para revisar. */
+  form_task_template_id?: string | null;
   items: BatchItem[];
 };
 
@@ -2532,11 +2609,13 @@ export async function listarEnvios(
 /** Cria a tarefa a partir do pedido e já a vincula. Sem `assignee_ids`, quem clica vira responsável. */
 export async function criarTarefaDaSolicitacao(
   id: string,
-  board_id?: string | null
+  board_id?: string | null,
+  /** Formulário com modelo: a árvore revisada na triagem. */
+  doModelo?: { tree: TemplateNode; base_date: string },
 ): Promise<{ task_id: string; task_title: string }> {
   return api<{ task_id: string; task_title: string }>(
     `/api/v1/solicitacoes/${id}/criar-tarefa`,
-    { method: "POST", body: { board_id: board_id ?? null } }
+    { method: "POST", body: { board_id: board_id ?? null, ...doModelo } }
   );
 }
 

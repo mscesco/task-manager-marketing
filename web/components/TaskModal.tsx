@@ -5,7 +5,9 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties, useCallback }
 import { Plus, X } from "lucide-react";
 import {
   createTask,
+  createTaskFromTemplate,
   duplicateTask,
+  listTaskTemplates,
   listProjects,
   listMembers,
   listMembersDoTime,
@@ -15,7 +17,11 @@ import {
   type Task,
   type Project,
   type Member,
+  type TaskTemplate,
 } from "@/lib/api";
+import RevisaoDoModelo from "@/components/RevisaoDoModelo";
+import { envioDaRevisao, problemaDaRevisao, revisaoDe, type NoRevisado } from "@/lib/modelos";
+import { agoraNoWorkspace } from "@/lib/prazo";
 import EditorDeDescricao from "@/components/EditorDeDescricaoAdiado";
 import EditorDeLinks from "@/components/EditorDeLinks";
 import {
@@ -140,6 +146,11 @@ export default function TaskModal({
   // Passo 2 da duplicação: responsáveis de cada subtarefa que não pode herdar.
   const [escolhasSub, setEscolhasSub] = useState<Record<string, string[]>>({});
   const avisar = useAvisar();
+  // "Usar modelo": com `revisao`, o modal mostra a árvore do modelo no lugar dos campos.
+  const [modelos, setModelos] = useState<TaskTemplate[]>([]);
+  const [modeloId, setModeloId] = useState("");
+  const [revisao, setRevisao] = useState<NoRevisado | null>(null);
+  const [diaDePartida, setDiaDePartida] = useState("");
   const [puladasSub, setPuladasSub] = useState<Set<string>>(new Set());
   const [abertoResp, setAbertoResp] = useState(false);
   // Painel de responsáveis em `fixed`: o card tem overflow e recortaria um `absolute`.
@@ -295,6 +306,29 @@ export default function TaskModal({
     };
   }, [open, timeAlvo, rootResolvido]);
 
+  useEffect(() => {
+    setModeloId("");
+    setRevisao(null);
+    if (!open || duplicando || !timeAlvo) return setModelos([]);
+    let vivo = true;
+    listTaskTemplates(timeAlvo)
+      .then((ms) => vivo && setModelos(ms))
+      .catch(() => vivo && setModelos([]));
+    return () => {
+      vivo = false;
+    };
+  }, [open, duplicando, timeAlvo]);
+
+  function escolherModelo(id: string) {
+    setModeloId(id);
+    const m = modelos.find((x) => x.id === id);
+    if (!m) return setRevisao(null);
+    const hoje = agoraNoWorkspace().data;
+    setDiaDePartida(hoje);
+    setRevisao(revisaoDe(m.tree, hoje, alcancamTime));
+    setErro(null);
+  }
+
   const foraDoEscopoAqui = useMemo(() => {
     const fora = new Set<string>();
     if (alcancamTime === null) return fora;
@@ -414,7 +448,7 @@ export default function TaskModal({
     setPuladasSub(new Set());
   }, [duplicarDe?.id, open]);
 
-  const motivoFinal = motivoBloqueio ?? travaDasSubtarefas;
+  const motivoFinal = revisao ? problemaDaRevisao(revisao) : (motivoBloqueio ?? travaDasSubtarefas);
   const podeSalvarTudo = motivoFinal === null;
 
   // Antes do `if (!open)`: hook não pode vir depois de return condicional.
@@ -442,8 +476,32 @@ export default function TaskModal({
   }
 
   // `e` é opcional: o atalho Ctrl/Cmd+Enter chama sem evento.
+  async function salvarDoModelo(r: NoRevisado) {
+    const problema = problemaDaRevisao(r);
+    if (problema) return setErro(problema);
+    if (!timeAlvo) return setErro("Não sei em que time criar a tarefa. Recarregue a página.");
+    setSaving(true);
+    setErro(null);
+    try {
+      const saved = await createTaskFromTemplate({
+        template_id: modeloId,
+        // O mesmo time que o seletor de responsável usou; divergir gera 422.
+        team_id: timeAlvo,
+        board_id: defaultBoardId,
+        project_id: defaultProjectId ?? (projetoSel || null),
+        ...envioDaRevisao(r, diaDePartida),
+      });
+      setSaving(false);
+      onSaved(saved);
+    } catch (err) {
+      setErro((err as ApiError).message || "Não foi possível criar a tarefa.");
+      setSaving(false);
+    }
+  }
+
   async function salvar(e?: React.FormEvent) {
     e?.preventDefault();
+    if (revisao) return salvarDoModelo(revisao);
     const t = title.trim();
     if (!t) {
       setErro("O título é obrigatório.");
@@ -574,6 +632,23 @@ export default function TaskModal({
     }
   }
 
+  const seletorDeProjeto = mostrarSeletorProjeto && (
+          <div className="field">
+            <label className="label" htmlFor="t-proj">
+              Projeto <span className="muted" style={{ fontWeight: 400 }}>(opcional)</span>
+            </label>
+            <select
+              id="t-proj" className="input" value={projetoSel}
+              onChange={(e) => setProjetoSel(e.target.value)}
+            >
+              <option value="">Nenhum (avulsa)</option>
+              {projetos.map((p) => (
+                <option key={p.id} value={p.id}>{p.title}</option>
+              ))}
+            </select>
+          </div>
+        );
+
   return (
     <div
       // Arrastar para selecionar texto e soltar aqui não fecha. Ver `lib/useCliqueFora.ts`.
@@ -633,6 +708,46 @@ export default function TaskModal({
 
         {erro && <div className="error-box">{erro}</div>}
 
+        {modelos.length > 0 && (
+          <div className="flex flex-wrap items-end gap-3">
+            <label className="field" style={{ flex: "1 1 240px" }}>
+              <span className="label">Usar modelo</span>
+              <select
+                className="input"
+                value={modeloId}
+                disabled={saving}
+                onChange={(e) => escolherModelo(e.target.value)}
+              >
+                <option value="">Nenhum (tarefa em branco)</option>
+                {modelos.map((m) => (
+                  <option key={m.id} value={m.id}>
+                    {m.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <a href="/modelos" className="text-sm" style={{ paddingBottom: 10 }}>
+              Gerenciar modelos
+            </a>
+          </div>
+        )}
+
+        {revisao ? (
+          <>
+          {seletorDeProjeto}
+          <RevisaoDoModelo
+            raiz={revisao}
+            onChange={setRevisao}
+            base={diaDePartida}
+            onBase={setDiaDePartida}
+            desabilitado={saving}
+            membros={membros}
+            nomes={nomesDosMembros}
+            foraDoEscopo={foraDoEscopoAqui}
+          />
+          </>
+        ) : (
+        <>
         <div className="field">
           <label className="label" htmlFor="t-title">Título</label>
           <input
@@ -708,22 +823,7 @@ export default function TaskModal({
           )}
         </div>
 
-        {mostrarSeletorProjeto && (
-          <div className="field">
-            <label className="label" htmlFor="t-proj">
-              Projeto <span className="muted" style={{ fontWeight: 400 }}>(opcional)</span>
-            </label>
-            <select
-              id="t-proj" className="input" value={projetoSel}
-              onChange={(e) => setProjetoSel(e.target.value)}
-            >
-              <option value="">Nenhum (avulsa)</option>
-              {projetos.map((p) => (
-                <option key={p.id} value={p.id}>{p.title}</option>
-              ))}
-            </select>
-          </div>
-        )}
+        {seletorDeProjeto}
 
         {/* Responsáveis: só quem alcança a tarefa; o 422 do backend é a trava real. */}
         <div className="field">
@@ -1055,6 +1155,9 @@ export default function TaskModal({
               A cópia nasce em <strong>Backlog</strong> e <strong>sem prazo</strong>.
             </p>
           </div>
+        )}
+
+        </>
         )}
 
         <div style={{ display: "flex", justifyContent: "flex-end", gap: 8, marginTop: 4 }}>
