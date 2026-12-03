@@ -1,0 +1,112 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+
+import CalendarioDeTarefas, { recusaDoPrazo } from "@/components/CalendarioDeTarefas";
+import type { Task } from "@/lib/api";
+import type { Coluna } from "@/lib/coluna";
+import { somarDias } from "@/lib/baseViews";
+import { agoraNoWorkspace } from "@/lib/prazo";
+
+vi.mock("@/lib/api", async (importOriginal) => {
+  const real = await importOriginal<typeof import("@/lib/api")>();
+  return { ...real, updateTask: vi.fn(), listarFilhas: vi.fn() };
+});
+const avisar = vi.fn();
+vi.mock("@/components/Toasts", () => ({ useAvisar: () => avisar }));
+const api = await import("@/lib/api");
+
+const HOJE = agoraNoWorkspace().data;
+const COL: Coluna = {
+  id: "c1", name: "A fazer", color: "var(--status-backlog-dot)", position: 0, semantic: "OPEN",
+  notify_deadline: true, is_default_target: true, is_status_bridge: false,
+};
+
+function task(over: Partial<Task> & { id: string; title: string }): Task {
+  return {
+    project_id: null, parent_task_id: null, team_id: "t", description: "", status: "BACKLOG",
+    priority: "MEDIUM", position: 0, depth: 0, path: over.id, board_id: "b", column_id: COL.id,
+    can_delete: true, start_date: null, due_date: null, due_time: null, completed_at: null,
+    terminal_since: null, created_by: "u", is_archived: false, created_at: "2026-12-01T12:00:00Z",
+    updated_at: "2026-12-01T12:00:00Z", assignee_ids: [], ...over,
+  };
+}
+
+/** Solta o chip da tarefa na célula do dia `dia` (o jsdom não tem DataTransfer). */
+function soltar(id: string, dia: string) {
+  const celula = document.querySelector(`td[data-dia="${dia}"]`)!;
+  fireEvent.drop(celula, { dataTransfer: { getData: () => id } });
+}
+
+afterEach(() => {
+  cleanup();
+  vi.clearAllMocks();
+});
+
+describe("recusaDoPrazo", () => {
+  it("prazo antes do início é recusado com o motivo", () => {
+    expect(recusaDoPrazo({ start_date: "2026-12-10" }, "2026-12-09")).toMatch(/antes do início \(10\/12\/2026\)/);
+    expect(recusaDoPrazo({ start_date: "2026-12-10" }, "2026-12-10")).toBeNull();
+    expect(recusaDoPrazo({ start_date: null }, "2026-01-01")).toBeNull();
+  });
+});
+
+describe("CalendarioDeTarefas", () => {
+  it("mostra a tarefa no dia do prazo e a sem prazo em Sem data", () => {
+    render(
+      <CalendarioDeTarefas
+        tarefas={[task({ id: "1", title: "Post", due_date: HOJE }), task({ id: "2", title: "Ideia" })]}
+        colunas={[COL]}
+        onAbrir={vi.fn()}
+        onAtualizada={vi.fn()}
+      />,
+    );
+    expect(screen.getByRole("button", { name: "Post" }).closest("td")).toBeTruthy();
+    expect(screen.getByRole("complementary", { name: "Sem data" }).textContent).toContain("Ideia");
+  });
+
+  it("soltar em outro dia grava o prazo novo", async () => {
+    const t = task({ id: "1", title: "Post", due_date: HOJE, subtask_total: 2 });
+    // A resposta do PATCH não traz os contadores da listagem.
+    vi.mocked(api.updateTask).mockImplementation(async (_id, input) => {
+      const { subtask_total: _fora, ...resto } = t;
+      return { ...resto, due_date: input.due_date ?? null };
+    });
+    const onAtualizada = vi.fn();
+    render(<CalendarioDeTarefas tarefas={[t]} colunas={[COL]} onAbrir={vi.fn()} onAtualizada={onAtualizada} />);
+    // Um dos vizinhos de hoje sempre está na janela do mês.
+    const destino = [somarDias(HOJE, 1), somarDias(HOJE, -1)].find((d) =>
+      document.querySelector(`td[data-dia="${d}"]`),
+    )!;
+
+    soltar("1", destino);
+    await waitFor(() => expect(api.updateTask).toHaveBeenCalledWith("1", { due_date: destino }));
+    // Os contadores da listagem continuam.
+    expect(onAtualizada).toHaveBeenCalledWith(expect.objectContaining({ due_date: destino, subtask_total: 2 }));
+  });
+
+  it("soltar antes do início avisa e não grava", () => {
+    // Hoje está sempre na janela; o início fica amanhã.
+    const t = task({ id: "1", title: "Post", start_date: somarDias(HOJE, 1), due_date: somarDias(HOJE, 2) });
+    render(<CalendarioDeTarefas tarefas={[t]} colunas={[COL]} onAbrir={vi.fn()} onAtualizada={vi.fn()} />);
+    soltar("1", HOJE);
+    expect(avisar).toHaveBeenCalledWith(expect.stringMatching(/antes do início/));
+    expect(api.updateTask).not.toHaveBeenCalled();
+  });
+
+  it("Mostrar subtarefas busca as filhas e mostra o caminho", async () => {
+    vi.mocked(api.listarFilhas).mockResolvedValue([
+      task({ id: "f", title: "Arte", parent_task_id: "1", depth: 1, due_date: HOJE }),
+    ]);
+    render(
+      <CalendarioDeTarefas
+        tarefas={[task({ id: "1", title: "Campanha", subtask_total: 1 })]}
+        colunas={[COL]}
+        onAbrir={vi.fn()}
+        onAtualizada={vi.fn()}
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Mostrar subtarefas" }));
+    await waitFor(() => expect(screen.getByTitle("Campanha › Arte")).toBeTruthy());
+    expect(screen.getByRole("button", { name: "Mostrar subtarefas" }).getAttribute("aria-pressed")).toBe("true");
+  });
+});

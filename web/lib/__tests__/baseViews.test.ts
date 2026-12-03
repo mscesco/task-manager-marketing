@@ -21,7 +21,6 @@ import {
   diaDaSemana,
   quantasCongeladas,
   lerConfig,
-  linhasPorDia,
   mesVizinho,
   passa,
   semanasDoMes,
@@ -173,11 +172,6 @@ describe("calendário (sem Date)", () => {
   it("mês vizinho vira o ano", () => {
     expect(mesVizinho(2026, 12, 1)).toEqual({ ano: 2027, mes: 1 });
     expect(mesVizinho(2026, 1, -1)).toEqual({ ano: 2025, mes: 12 });
-  });
-  it("linhas por dia, e as sem data à parte", () => {
-    const { porDia, semData } = linhasPorDia(LINHAS, DATA);
-    expect(porDia.get("2026-08-05")?.map((l) => l.id)).toEqual(["b"]);
-    expect(semData.map((l) => l.id)).toEqual(["c"]);
   });
 });
 

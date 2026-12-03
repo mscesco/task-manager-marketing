@@ -21,6 +21,7 @@ import TaskModal from "@/components/TaskModal";
 import TaskDetail from "@/components/TaskDetail";
 import TaskCard from "@/components/TaskCard";
 import TrocaDeVista from "@/components/TrocaDeVista";
+import CalendarioDeTarefas from "@/components/CalendarioDeTarefas";
 import { useVistaGuardada, type Vista } from "@/lib/vista";
 
 import {
@@ -65,7 +66,7 @@ import { Esqueleto } from "@/components/Loading";
 import Entrada, { useEntrada } from "@/components/Entrada";
 import { useAvisar } from "@/components/Toasts";
 
-const VISTAS_DE_MINHAS_TAREFAS: readonly Vista[] = ["lista", "kanban"];
+const VISTAS_DE_MINHAS_TAREFAS: readonly Vista[] = ["lista", "kanban", "calendario"];
 const RELATION_LABEL: Record<string, string> = {
   assignee: "Responsável",
   creator: "Criei",
@@ -990,6 +991,13 @@ function Minhas() {
                   ))}
               </Entrada>
             )
+          ) : vista === "calendario" ? (
+            <CalendarioDeTarefas
+              tarefas={porRelacao}
+              colunas={[...(indice?.values() ?? [])].map((o) => o.coluna)}
+              onAbrir={abrirDetalhe}
+              onAtualizada={aoUpsert}
+            />
           ) : porRelacao.length === 0 ? (
             <div className="muted" style={{ padding: "20px 2px", fontSize: 14 }}>
               Nenhuma tarefa com esse filtro.{" "}

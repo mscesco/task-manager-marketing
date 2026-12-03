@@ -1,0 +1,126 @@
+"use client";
+// A visualização em calendário do quadro: cada tarefa no dia do prazo, ou na faixa
+// do início ao prazo. Arrastar muda o prazo; clicar abre a tarefa.
+
+import { useState } from "react";
+import Calendario from "@/components/Calendario";
+import { useAvisar } from "@/components/Toasts";
+import { listarFilhas, updateTask, type ApiError, type Task } from "@/lib/api";
+import { dataParaTela } from "@/lib/baseTable";
+import type { ItemDoCalendario } from "@/lib/calendario";
+import { deadlineTonePorColuna, type Coluna } from "@/lib/coluna";
+import { DEADLINE_COLOR } from "@/lib/status";
+
+type Item = ItemDoCalendario & { task: Task };
+
+/** As subtarefas de `tarefas`, em todos os níveis (só desce em quem tem filha). */
+async function descendentes(tarefas: readonly Task[]): Promise<Task[]> {
+  const comFilhas = tarefas.filter((t) => (t.subtask_total ?? 0) > 0);
+  if (comFilhas.length === 0) return [];
+  const filhas = (await Promise.all(comFilhas.map((t) => listarFilhas(t.id)))).flat();
+  return [...filhas, ...(await descendentes(filhas))];
+}
+
+/** "O prazo vai para `dia`": `null` se pode, o motivo se não pode. */
+export function recusaDoPrazo(task: Pick<Task, "start_date">, dia: string): string | null {
+  if (task.start_date && dia < task.start_date) {
+    return `O prazo não pode ficar antes do início (${dataParaTela(task.start_date)}).`;
+  }
+  return null;
+}
+
+export default function CalendarioDeTarefas({
+  tarefas,
+  colunas,
+  onAbrir,
+  onAtualizada,
+}: {
+  /** As da tela, já filtradas como no kanban. */
+  tarefas: Task[];
+  colunas: Coluna[];
+  onAbrir: (t: Task) => void;
+  /** Uma tarefa de `tarefas` salva: a tela atualiza a lista dela. */
+  onAtualizada: (t: Task) => void;
+}) {
+  const avisar = useAvisar();
+  // `null` = desligado.
+  const [subtarefas, setSubtarefas] = useState<Task[] | null>(null);
+  const [carregando, setCarregando] = useState(false);
+  const colunaPorId = new Map(colunas.map((c) => [c.id, c]));
+  const porId = new Map([...tarefas, ...(subtarefas ?? [])].map((t) => [t.id, t]));
+
+  function caminho(t: Task): string | undefined {
+    const nomes: string[] = [];
+    for (let p = t.parent_task_id; p; p = porId.get(p)?.parent_task_id ?? null) {
+      nomes.unshift(porId.get(p)?.title ?? "…");
+    }
+    return nomes.length ? nomes.join(" › ") : undefined;
+  }
+
+  const itens: Item[] = [...tarefas, ...(subtarefas ?? [])].map((t) => {
+    const coluna = colunaPorId.get(t.column_id);
+    // O mesmo aviso de prazo do card: atrasada ou perto do prazo.
+    const tom = coluna ? deadlineTonePorColuna(coluna, t.due_date, t.is_archived, t.due_time) : null;
+    return {
+      id: t.id,
+      task: t,
+      titulo: t.title,
+      inicio: t.start_date,
+      fim: t.due_date,
+      cor: coluna?.color,
+      antes: caminho(t),
+      corDoTexto: tom ? DEADLINE_COLOR[tom] : undefined,
+    };
+  });
+
+  async function alternarSubtarefas() {
+    if (subtarefas) return setSubtarefas(null);
+    setCarregando(true);
+    try {
+      const ja = new Set(tarefas.map((t) => t.id));
+      // Em Minhas tarefas a lista já pode trazer subtarefas: não repetir.
+      setSubtarefas((await descendentes(tarefas)).filter((t) => !ja.has(t.id)));
+    } catch (e) {
+      avisar((e as ApiError).message || "Não consegui carregar as subtarefas.");
+    } finally {
+      setCarregando(false);
+    }
+  }
+
+  async function soltar({ task }: Item, dia: string) {
+    if (dia === task.due_date) return;
+    const recusa = recusaDoPrazo(task, dia);
+    if (recusa) return avisar(recusa);
+    try {
+      const salva = await updateTask(task.id, { due_date: dia });
+      if (!tarefas.some((t) => t.id === task.id)) {
+        setSubtarefas((s) => s && s.map((x) => (x.id === salva.id ? { ...x, ...salva } : x)));
+      } else {
+        // O PATCH não devolve os contadores da listagem: preserva os da tarefa.
+        onAtualizada({ ...task, ...salva });
+      }
+    } catch (e) {
+      avisar((e as ApiError).message || "Não consegui mudar o prazo.");
+    }
+  }
+
+  return (
+    <Calendario
+      itens={itens}
+      podeArrastar
+      onSoltar={soltar}
+      onAbrir={(i) => onAbrir(i.task)}
+      acimaDoSemData={
+        <button
+          type="button"
+          className="btn mb-3 w-full text-sm"
+          aria-pressed={subtarefas !== null}
+          disabled={carregando}
+          onClick={alternarSubtarefas}
+        >
+          {carregando ? "Carregando…" : "Mostrar subtarefas"}
+        </button>
+      }
+    />
+  );
+}

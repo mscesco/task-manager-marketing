@@ -86,9 +86,10 @@ import PageTitle from "@/components/PageTitle";
 import { useAvisar } from "@/components/Toasts";
 import TrocaDeVista from "@/components/TrocaDeVista";
 import ListaDeTarefas from "@/components/ListaDeTarefas";
+import CalendarioDeTarefas from "@/components/CalendarioDeTarefas";
 import { useVistaGuardada, type Vista } from "@/lib/vista";
 
-const VISTAS_DO_QUADRO: readonly Vista[] = ["kanban", "lista"];
+const VISTAS_DO_QUADRO: readonly Vista[] = ["kanban", "lista", "calendario"];
 
 type FiltroPrazo = "todos" | "atrasadas" | "em-dia";
 
@@ -1442,6 +1443,13 @@ export default function Board({
         ) : (
           <EmptyState onNova={() => setCriando(true)} />
         )
+      ) : vista === "calendario" ? (
+        <CalendarioDeTarefas
+          tarefas={ordenadas}
+          colunas={colunas}
+          onAbrir={abrirDetalhe}
+          onAtualizada={aoUpsert}
+        />
       ) : vista === "lista" ? (
         <ListaDeTarefas
           tarefas={ordenadas}
