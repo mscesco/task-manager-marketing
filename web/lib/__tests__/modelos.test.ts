@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
-  adicionarFilha, aninhar, atualizar, desaninhar, mover, noVazio, paraEnvioDoModelo,
-  paraRascunho, problemaDoModelo, remover, type NoDoModelo,
+  adicionarFilha, aninhar, atualizar, deslocar, desaninhar, envioDaRevisao, mover, noVazio,
+  paraEnvioDoModelo, paraRascunho, problemaDaRevisao, problemaDoModelo, remover, revisaoDe,
+  type NoDoModelo,
 } from "@/lib/modelos";
 
 const titulos = (no: NoDoModelo): unknown => ({ t: no.title, c: no.children.map(titulos) });
@@ -58,4 +59,40 @@ describe("problemaDoModelo", () => {
 it("ida e volta pelo servidor preserva a árvore", () => {
   const envio = paraEnvioDoModelo(arvore());
   expect(paraEnvioDoModelo(paraRascunho(envio))).toEqual(envio);
+});
+
+describe("revisão no modal", () => {
+  const modelo = {
+    title: "Post", description: "", start_offset: null, due_offset: 5, assignee_ids: ["ana", "fora"], links: [],
+    children: [{ title: "Arte", description: "", start_offset: 1, due_offset: 2, assignee_ids: [], links: [], children: [] }],
+  };
+
+  it("conta as datas do dia de partida e tira quem não alcança", () => {
+    const r = revisaoDe(modelo, "2026-12-28", new Set(["ana"]));
+    expect([r.due, r.children[0].start, r.children[0].due]).toEqual(["2027-01-02", "2026-12-29", "2026-12-30"]);
+    expect(r.assignee_ids).toEqual(["ana"]);
+  });
+
+  it("trocar o dia de partida leva as datas junto", () => {
+    const r = deslocar(revisaoDe(modelo, "2026-12-28", null), 3);
+    expect([r.due, r.children[0].due]).toEqual(["2027-01-05", "2027-01-02"]);
+  });
+
+  it("envio volta a dias, sem as desmarcadas; data antes da base vira a base", () => {
+    let r = revisaoDe(modelo, "2026-12-10", null);
+    r = { ...r, children: [{ ...r.children[0], start: "2026-12-08" }] };
+    expect(envioDaRevisao(r, "2026-12-10")).toEqual({
+      base_date: "2026-12-08",
+      tree: { ...modelo, start_offset: null, due_offset: 7, children: [{ ...modelo.children[0], start_offset: 0, due_offset: 4 }] },
+    });
+    const sem = { ...r, children: [{ ...r.children[0], incluir: false }] };
+    expect(envioDaRevisao(sem, "2026-12-10").tree.children).toEqual([]);
+  });
+
+  it("problema: título vazio ou início depois do prazo, só nas incluídas", () => {
+    const r = revisaoDe(modelo, "2026-12-10", null);
+    const torta = { ...r, children: [{ ...r.children[0], start: "2026-12-20" }] };
+    expect(problemaDaRevisao(torta)).toBe("Em “Arte”, o início vem depois do prazo.");
+    expect(problemaDaRevisao({ ...torta, children: [{ ...torta.children[0], incluir: false }] })).toBeNull();
+  });
 });

@@ -18,6 +18,8 @@ import {
   Check,
 } from "lucide-react";
 import MenuDaTarefa from "@/components/MenuDaTarefa";
+import SalvarComoModelo from "@/components/SalvarComoModelo";
+import { rootTeamOf } from "@/lib/rootTeams";
 
 import { mesclaTarefa } from "@/lib/mesclaTarefa";
 import { todasAsPaginas } from "@/lib/todasAsPaginas";
@@ -51,6 +53,8 @@ import {
   type Task,
   type Comment,
   type CurrentUser,
+  listTeamsAll,
+  type Team,
 } from "@/lib/api";
 import TituloEditavel from "@/components/TituloEditavel";
 import { bloqueioAoTirar, mensagemDeFalhaDoResponsavel } from "@/lib/responsaveis";
@@ -291,6 +295,11 @@ export default function TaskDetail({
   const [confirmandoExcluir, setConfirmandoExcluir] = useState(false);
   // Modal "Mover…".
   const [movendoTarefa, setMovendoTarefa] = useState(false);
+  const [salvandoModelo, setSalvandoModelo] = useState(false);
+  const [times, setTimes] = useState<Team[]>([]);
+  useEffect(() => {
+    listTeamsAll().then(setTimes).catch(() => setTimes([]));
+  }, []);
   const [excluindo, setExcluindo] = useState(false);
 
   // ---- Comentarios ----
@@ -722,6 +731,9 @@ export default function TaskDetail({
   }, [members, busca, membrosInativos, assignees, foraDoEscopoAqui]);
 
   if (!task) return null;
+  // Só onde a pessoa edita o catálogo do time raiz da tarefa.
+  const raizDaTarefa = task.team_id ? rootTeamOf(task.team_id, times) : null;
+  const raizDoModelo = times.find((t) => t.id === raizDaTarefa)?.can_manage_templates ? raizDaTarefa : null;
   const tid = task.id;
   const tidProjeto = task.project_id ?? null; // pai e subtarefa no mesmo projeto
   // Subtarefa herda o projeto do pai (read-only).
@@ -1273,6 +1285,7 @@ export default function TaskDetail({
             ? () => onDuplicar(task)
             : undefined
         }
+        onSalvarComoModelo={raizDoModelo ? () => setSalvandoModelo(true) : undefined}
         // A permissao vem da tarefa (`task.delete` no time dela).
         onExcluir={task.can_delete ? () => setConfirmandoExcluir(true) : undefined}
       />
@@ -2359,6 +2372,13 @@ export default function TaskDetail({
               excluindo={excluindo}
               excluir={() => void excluir()}
               copiaErro={copiaErro}
+            />
+          )}
+          {salvandoModelo && raizDoModelo && (
+            <SalvarComoModelo
+              taskId={task.id}
+              rootTeamId={raizDoModelo}
+              onFechar={() => setSalvandoModelo(false)}
             />
           )}
           {movendoTarefa && (

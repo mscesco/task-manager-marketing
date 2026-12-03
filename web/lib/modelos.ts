@@ -3,6 +3,7 @@
 
 import type { TemplateNode } from "@/lib/api";
 import { somarDias } from "@/lib/baseViews";
+import { diasEntre } from "@/lib/cronograma";
 import { errosDosLinks, paraEnvio, rascunhoDe, temErro, type RascunhoLink } from "@/lib/links";
 
 export const MAX_TAREFAS = 100;
@@ -134,4 +135,71 @@ export function desaninhar(raiz: NoDoModelo, caminho: Caminho): NoDoModelo {
 /** A data de um prazo relativo, contada de `base` ("AAAA-MM-DD"). */
 export function dataDoDia(base: string, dias: number | null): string | null {
   return dias === null ? null : somarDias(base, dias);
+}
+
+// ---- Revisão no modal de Nova tarefa: datas de verdade, que a pessoa pode mudar.
+
+export type NoRevisado = {
+  chave: string;
+  incluir: boolean;
+  title: string;
+  description: string;
+  links: { title: string; url: string }[];
+  start: string | null;
+  due: string | null;
+  assignee_ids: string[];
+  children: NoRevisado[];
+};
+
+/** A árvore do modelo com as datas contadas de `base`. `alcanca` tira os padrões que não enxergam o time. */
+export function revisaoDe(no: TemplateNode, base: string, alcanca: ReadonlySet<string> | null): NoRevisado {
+  return {
+    chave: novaChave(),
+    incluir: true,
+    title: no.title,
+    description: no.description,
+    links: no.links,
+    start: dataDoDia(base, no.start_offset),
+    due: dataDoDia(base, no.due_offset),
+    assignee_ids: alcanca ? no.assignee_ids.filter((id) => alcanca.has(id)) : no.assignee_ids,
+    children: no.children.map((c) => revisaoDe(c, base, alcanca)),
+  };
+}
+
+/** Troca do dia de partida: todas as datas andam junto, inclusive as já mexidas. */
+export function deslocar(no: NoRevisado, dias: number): NoRevisado {
+  const mais = (d: string | null) => (d ? somarDias(d, dias) : null);
+  return { ...no, start: mais(no.start), due: mais(no.due), children: no.children.map((c) => deslocar(c, dias)) };
+}
+
+export function revisados(no: NoRevisado): NoRevisado[] {
+  return no.incluir ? [no, ...no.children.flatMap(revisados)] : [];
+}
+
+export function problemaDaRevisao(raiz: NoRevisado): string | null {
+  for (const no of revisados(raiz)) {
+    if (!no.title.trim()) return "Toda tarefa precisa de título.";
+    if (no.start && no.due && no.start > no.due) return `Em “${no.title.trim()}”, o início vem depois do prazo.`;
+  }
+  return null;
+}
+
+/**
+ * O corpo do `from-template`: o servidor só aceita dias a partir da base, então a
+ * base vira a data mais cedo da árvore (uma data mexida para antes do dia de partida vale).
+ */
+export function envioDaRevisao(raiz: NoRevisado, base: string): { base_date: string; tree: TemplateNode } {
+  const datas = revisados(raiz).flatMap((n) => [n.start, n.due]).filter((d): d is string => !!d);
+  const ancora = [base, ...datas].sort()[0];
+  const dias = (d: string | null) => (d ? diasEntre(ancora, d) : null);
+  const tree = (no: NoRevisado): TemplateNode => ({
+    title: no.title.trim(),
+    description: no.description,
+    start_offset: dias(no.start),
+    due_offset: dias(no.due),
+    assignee_ids: no.assignee_ids,
+    links: no.links,
+    children: no.children.filter((c) => c.incluir).map(tree),
+  });
+  return { base_date: ancora, tree: tree(raiz) };
 }

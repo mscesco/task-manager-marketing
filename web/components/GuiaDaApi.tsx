@@ -72,6 +72,16 @@ export default function GuiaDaApi({ irPara }: { irPara: (aba: "chaves" | "refere
   -H "Authorization: Bearer tm_SUA_CHAVE" \\
   -H "Content-Type: application/json" \\
   -d '{"title": "Post do vestibular", "team_id": "ID_DO_TIME", "assignee_ids": ["ID_DA_PESSOA"]}'`}</Codigo>
+        <p className="m-0">
+          Criar a partir de um modelo (a tarefa e as subtarefas, com os prazos contados de{" "}
+          <code>base_date</code>, que sem valor é hoje). Os modelos estão em{" "}
+          <code>GET /api/v1/task-templates?team_id=ID_DO_TIME</code>; <code>assignee_ids</code> troca os
+          responsáveis da tarefa principal:
+        </p>
+        <Codigo>{`curl -X POST ${base}/api/v1/tasks/from-template \\
+  -H "Authorization: Bearer tm_SUA_CHAVE" \\
+  -H "Content-Type: application/json" \\
+  -d '{"template_id": "ID_DO_MODELO", "team_id": "ID_DO_TIME", "base_date": "2027-02-01"}'`}</Codigo>
         <p className="m-0">Mover para outra coluna do mesmo quadro:</p>
         <Codigo>{`curl -X PATCH ${base}/api/v1/tasks/ID_DA_TAREFA \\
   -H "Authorization: Bearer tm_SUA_CHAVE" \\
