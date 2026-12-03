@@ -464,7 +464,7 @@ async def test_trocar_alvo_TIRA_do_antigo_e_poe_no_novo(db) -> None:
 async def test_trocar_alvo_na_coluna_que_JA_E_alvo_e_no_op(db) -> None:
     """⚠️ NO-OP, E NAO ERRO -- e nunca "desmarcar".
 
-    Sem alvo, `_assert_ponte_sobrevive` passa a recusar toda criacao de tarefa
+    Sem alvo, a criacao de tarefa passa a falhar
     naquele quadro, dias depois, para outra pessoa. Nao pode existir caminho que
     deixe a semantica sem alvo, e o clique repetido no mesmo selo e o caminho
     mais obvio para isso acontecer por engano.
@@ -500,7 +500,7 @@ async def test_trocar_alvo_de_coluna_de_OUTRO_quadro_e_404(db) -> None:
 
 async def test_LOTE_troca_o_alvo_E_APAGA_a_antiga_num_gesto_so(db) -> None:
     """Quem cria "Ideias" (`OPEN`) e quer ficar so com ela apaga o `Backlog`,
-    que era o alvo e e protegido por `_assert_ponte_sobrevive`.
+    que era o alvo e e protegido por `_assert_semantica_sobrevive`.
 
     ⚠️ O QUE FAZ FUNCIONAR E A ORDEM DAS ETAPAS: o alvo roda ANTES de apagar.
     Invertendo, a trava ainda veria o `Backlog` como alvo e recusaria o lote

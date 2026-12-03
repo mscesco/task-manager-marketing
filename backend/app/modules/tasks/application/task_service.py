@@ -17,7 +17,7 @@ from app.core.config import settings
 from app.core.logging import get_logger
 from app.core.tenant import require_tenant
 from app.db.models import Project, Task
-from app.db.models.enums import PriorityLevel, TaskStatus
+from app.db.models.enums import ColumnSemantic, PriorityLevel, TaskStatus
 from app.modules.auth.domain import team_scope
 from app.modules.tasks.application.task_guards import (
     TaskScopeGuards,
@@ -215,6 +215,9 @@ class TaskFilters:
     parent_task_id: uuid.UUID | None = None
     root_only: bool = False
     status: TaskStatus | None = None
+    #: Pelo significado da coluna; varios valores casam por OU.
+    semantics: tuple[ColumnSemantic, ...] = ()
+    column_id: uuid.UUID | None = None
     priority: PriorityLevel | None = None
     team_id: uuid.UUID | None = None
     #: Este time e os descendentes, pelo time efetivo da tarefa (projeto, ou a
@@ -761,6 +764,8 @@ class TaskService:
             parent_task_id=filters.parent_task_id,
             root_only=filters.root_only,
             status=filters.status,
+            semantics=filters.semantics,
+            column_id=filters.column_id,
             priority=filters.priority,
             team_id=filters.team_id,
             under_team_id=filters.under_team_id,
