@@ -107,10 +107,12 @@ pelo "Criar tarefa" da triagem (P6).
 - Rotas `/task-templates`: listar, ler, criar, editar, apagar, e
   `POST /task-templates/from-task/{task_id}` (o "Salvar como modelo", que devolve
   o rascunho sem gravar).
-- `POST /tasks/from-template`: `template_id`, `team_id`, `board_id`,
-  `project_id`, `base_date` (opcional, padrão hoje) e, opcionalmente, a árvore
-  revisada (títulos, datas e responsáveis de cada tarefa). Sem ela, valem os
-  padrões do modelo; a API também pode mandar só os responsáveis. Reaproveita
+- `POST /tasks/from-template`: `template_id`, `team_id` (obrigatório: é ele que
+  diz quem alcança a tarefa), `board_id`, `project_id`, `base_date` (opcional,
+  padrão hoje) e, opcionalmente, a árvore revisada (títulos, datas e
+  responsáveis de cada tarefa). Sem ela, valem os padrões do modelo, só com quem
+  enxerga o time; `assignee_ids` troca os da tarefa principal. Escolha explícita
+  de quem não alcança é recusada (422) e nada nasce. Reaproveita
   o motor do Duplicar (`create()` em sequência), agora com datas.
 - `POST /solicitacoes/{id}/criar-tarefa` passa a aplicar o modelo do formulário,
   se houver.

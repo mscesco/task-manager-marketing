@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+import uuid
+
 import pytest
-from sqlalchemy import select, update
+from sqlalchemy import func, select, update
 
 from app.core.tenant import Membership, TeamNode, TenantContext
-from app.db.models import TaskTemplate, User
+from app.db.models import Task, TaskTemplate, User
 from app.db.models.solicitations import SolicitationForm
 from app.modules.auth.domain.permissions import permissions_for_actor
 from app.modules.solicitations.application.form_service import SolicitationFormService
@@ -147,3 +149,104 @@ async def test_deleting_releases_the_form(db) -> None:
     assert r.status_code == 204, r.text
     await db.refresh(form_row)
     assert form_row.task_template_id is None
+
+
+# ---------------------------------------------------------- criar a partir do modelo
+async def _modelo(db, w, tree):
+    modelo = TaskTemplate(workspace_id=w["ws"], team_id=w["root"], name="M",
+                          tree=tree, created_by=w["manager"])
+    db.add(modelo)
+    await db.commit()
+    return str(modelo.id)
+
+
+async def _arvore_criada(db, raiz_id):
+    raiz = await db.get(Task, raiz_id)
+    filhas = (await db.execute(select(Task).where(Task.parent_task_id == raiz.id))).scalars().all()
+    return raiz, list(filhas)
+
+
+async def test_dates_count_from_the_base_date(db) -> None:
+    w = await _world(db)
+    modelo = await _modelo(db, w, _tree())
+    async with cliente(db, w["ctx"]) as c:
+        r = await c.post("/api/v1/tasks/from-template", json={
+            "template_id": modelo, "team_id": str(w["sub"]), "base_date": "2026-12-28",
+        })
+    assert r.status_code == 201, r.text
+    assert r.json()["due_date"] == "2027-01-02"
+    raiz, filhas = await _arvore_criada(db, uuid.UUID(r.json()["id"]))
+    assert raiz.team_id == w["sub"]
+    assert [(t.title, str(t.start_date), str(t.due_date)) for t in filhas] == [
+        ("Arte", "2026-12-29", "2026-12-30")
+    ]
+
+
+async def test_default_assignees_without_reach_drop_and_creator_fills_in(db) -> None:
+    w = await _world(db)
+    modelo = await _modelo(db, w, _tree(
+        assignee_ids=[str(w["operator"])],
+        children=[{"title": "Arte", "assignee_ids": [str(w["outsider"])]}],
+    ))
+    async with cliente(db, w["ctx"]) as c:
+        r = await c.post("/api/v1/tasks/from-template",
+                         json={"template_id": modelo, "team_id": str(w["sub"])})
+    assert r.status_code == 201, r.text
+    assert r.json()["assignee_ids"] == [str(w["operator"])]
+    _, filhas = await _arvore_criada(db, uuid.UUID(r.json()["id"]))
+    async with cliente(db, w["ctx"]) as c:
+        filha = await c.get(f"/api/v1/tasks/{filhas[0].id}")
+    # Quem nao enxerga o time sai calado; sem ninguem, entra quem cria.
+    assert filha.json()["assignee_ids"] == [str(w["manager"])]
+
+
+async def test_revised_tree_wins_and_failure_creates_nothing(db) -> None:
+    w = await _world(db)
+    modelo = await _modelo(db, w, _tree())
+    revisada = {"title": "Revisada", "children": [
+        {"title": "Arte", "assignee_ids": [str(w["outsider"])]},
+    ]}
+    async with cliente(db, w["ctx"]) as c:
+        r = await c.post("/api/v1/tasks/from-template", json={
+            "template_id": modelo, "team_id": str(w["sub"]), "tree": revisada,
+        })
+    # Escolha explicita de quem nao alcanca e recusada, e nada nasce.
+    assert r.status_code == 422, r.text
+    titulos = (await db.execute(select(Task.title).where(Task.workspace_id == w["ws"]))).scalars()
+    assert "Revisada" not in list(titulos)
+
+
+async def test_draft_from_task_turns_dates_into_offsets(db) -> None:
+    w = await _world(db)
+    await db.commit()
+    async with cliente(db, w["ctx"]) as c:
+        mae = await c.post("/api/v1/tasks", json={
+            "title": "Feira", "team_id": str(w["sub"]), "start_date": "2026-12-10",
+            "due_date": "2026-12-15", "assignee_ids": [str(w["operator"])],
+        })
+        assert mae.status_code == 201, mae.text
+        await c.post("/api/v1/tasks", json={
+            "title": "Estande", "parent_task_id": mae.json()["id"], "due_date": "2026-12-12",
+            "assignee_ids": [str(w["manager"])],
+        })
+        r = await c.post(f"/api/v1/task-templates/from-task/{mae.json()['id']}")
+    assert r.status_code == 200, r.text
+    tree = r.json()["tree"]
+    assert (tree["start_offset"], tree["due_offset"]) == (0, 5)
+    assert tree["assignee_ids"] == [str(w["operator"])]
+    assert [(f["title"], f["due_offset"]) for f in tree["children"]] == [("Estande", 2)]
+    assert await db.scalar(select(func.count()).select_from(TaskTemplate)) == 0
+
+
+async def test_links_are_kept(db) -> None:
+    w = await _world(db)
+    await db.commit()
+    arvore = _tree(links=[{"title": "Pasta", "url": "https://drive.google.com/x"}])
+    async with cliente(db, w["ctx"]) as c:
+        r = await c.post("/api/v1/task-templates",
+                         json={"team_id": str(w["root"]), "name": "X", "tree": arvore})
+        assert r.status_code == 201, r.text
+        criada = await c.post("/api/v1/tasks/from-template",
+                              json={"template_id": r.json()["id"], "team_id": str(w["sub"])})
+        links = await c.get(f"/api/v1/tasks/{criada.json()['id']}/links")
+    assert [link["url"] for link in links.json()] == ["https://drive.google.com/x"]

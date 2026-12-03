@@ -14,6 +14,7 @@ from app.core.deps import SessionDep, UoWDep
 from app.modules.auth.api.dependencies import TenantContextDep
 from app.modules.tasks.api.schemas import (
     TaskTemplateCreateRequest,
+    TaskTemplateDraftResponse,
     TaskTemplateResponse,
     TaskTemplateUpdateRequest,
 )
@@ -32,6 +33,15 @@ async def list_templates(
 ) -> list[TaskTemplateResponse]:
     modelos = await TaskTemplateService(session).list(team_id)
     return [TaskTemplateResponse.model_validate(m) for m in modelos]
+
+
+@router.post("/from-task/{task_id}", response_model=TaskTemplateDraftResponse)
+async def draft_from_task(
+    task_id: uuid.UUID, _: TenantContextDep, session: SessionDep
+) -> TaskTemplateDraftResponse:
+    """O rascunho de "Salvar como modelo". Nao grava: quem salva e o POST comum."""
+    rascunho = await TaskTemplateService(session).draft_from_task(task_id)
+    return TaskTemplateDraftResponse(**rascunho)
 
 
 @router.get("/{template_id}", response_model=TaskTemplateResponse)

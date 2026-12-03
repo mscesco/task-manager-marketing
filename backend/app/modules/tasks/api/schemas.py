@@ -738,3 +738,27 @@ class TaskTemplateResponse(BaseModel):
     @property
     def can_update(self) -> bool:
         return can_in("project.update", self.team_id)
+
+
+class TaskTemplateDraftResponse(BaseModel):
+    """"Salvar como modelo": o rascunho para revisar, ainda nao gravado."""
+
+    name: str
+    tree: dict
+
+
+class TaskFromTemplateRequest(BaseModel):
+    """Corpo de `POST /tasks/from-template`.
+
+    Sem `tree`, vale a arvore do modelo (com os responsaveis padrao que
+    enxergam o time). `assignee_ids` troca so os da tarefa principal.
+    """
+
+    template_id: uuid.UUID
+    team_id: uuid.UUID
+    board_id: uuid.UUID | None = None
+    project_id: uuid.UUID | None = None
+    #: Dia de partida dos prazos; ausente = hoje.
+    base_date: date | None = None
+    tree: TemplateNodeIn | None = None
+    assignee_ids: list[uuid.UUID] | None = Field(default=None, max_length=20)

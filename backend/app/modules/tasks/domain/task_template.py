@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import uuid
 from collections.abc import Iterator
+from datetime import date, timedelta
 from typing import Any, Final
 
 from app.shared.exceptions.base import ValidationError
@@ -61,3 +62,12 @@ def keep_assignees(tree: Node, allowed: set[uuid.UUID]) -> Node:
         "assignee_ids": [a for a in tree.get("assignee_ids", []) if uuid.UUID(str(a)) in allowed],
         "children": [keep_assignees(c, allowed) for c in tree.get("children", [])],
     }
+
+
+def date_at(base: date, offset: int | None) -> date | None:
+    return None if offset is None else base + timedelta(days=offset)
+
+
+def offset_from(base: date, day: date | None) -> int | None:
+    """Dias de `base` ate `day`, presos em 0..365 (data antes da base vira 0)."""
+    return None if day is None else min(max((day - base).days, 0), 365)
