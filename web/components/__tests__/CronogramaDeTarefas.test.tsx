@@ -92,3 +92,22 @@ describe("CronogramaDeTarefas", () => {
     expect(screen.queryByRole("button", { name: /^Campanha/ })).toBeNull();
   });
 });
+
+describe("CronogramaDeTarefas -- agrupar", () => {
+  it("agrupar por coluna mostra a faixa do grupo, que recolhe e é lembrada", () => {
+    const t = task({ id: "1", title: "Campanha", due_date: HOJE });
+    const { unmount } = render(
+      <CronogramaDeTarefas tarefas={[t]} colunas={[COL]} onAbrir={vi.fn()} onAtualizada={vi.fn()} chave="x" />,
+    );
+    fireEvent.change(screen.getByLabelText("Agrupar por"), { target: { value: "coluna" } });
+    const grupo = screen.getByRole("button", { name: /A fazer/ });
+    expect(grupo.getAttribute("aria-expanded")).toBe("true");
+    fireEvent.click(grupo);
+    expect(screen.queryByRole("button", { name: /^Campanha, / })).toBeNull();
+    unmount();
+    render(<CronogramaDeTarefas tarefas={[t]} colunas={[COL]} onAbrir={vi.fn()} onAtualizada={vi.fn()} chave="x" />);
+    expect((screen.getByLabelText("Agrupar por") as HTMLSelectElement).value).toBe("coluna");
+    expect(screen.getByRole("button", { name: /A fazer/ }).getAttribute("aria-expanded")).toBe("false");
+    localStorage.clear();
+  });
+});

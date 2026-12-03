@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { aplicarArraste, barraNaJanela, diasEntre, extensao } from "@/lib/cronograma";
+import { agrupar, aplicarArraste, barraNaJanela, diasEntre, extensao, fimDeSemana, janelaQueCabe } from "@/lib/cronograma";
 
 const t = (start_date: string | null, due_date: string | null) => ({ start_date, due_date });
 
@@ -53,5 +53,45 @@ describe("aplicarArraste", () => {
     expect(aplicarArraste(t("2026-12-01", "2026-12-03"), "inicio", 3)).toEqual({
       erro: "O início não pode passar do prazo (03/12/2026).",
     });
+  });
+});
+
+describe("janelaQueCabe", () => {
+  it("enche a largura exatamente e respeita o mínimo", () => {
+    expect(janelaQueCabe(1440, "semana")).toEqual({ dias: 40, w: 36 });
+    // Estreita: fica nas 4 semanas e os dias encolhem, sem passar da largura.
+    const estreita = janelaQueCabe(560, "semana");
+    expect([estreita.dias, estreita.dias * estreita.w]).toEqual([28, 560]);
+    expect(janelaQueCabe(1200, "mes").dias).toBe(100);
+  });
+  it("sábado e domingo", () => {
+    expect([fimDeSemana("2026-12-05"), fimDeSemana("2026-12-06"), fimDeSemana("2026-12-07")]).toEqual([true, true, false]);
+  });
+});
+
+describe("agrupar", () => {
+  const tarefas = [
+    { id: "1", column_id: "c2", assignee_ids: ["ana", "bia"], project_id: "p1" },
+    { id: "2", column_id: "c1", assignee_ids: [], project_id: null },
+    { id: "3", column_id: "c1", assignee_ids: ["bia"], project_id: "p1" },
+  ];
+  const nomes = {
+    colunas: [{ id: "c1", name: "A fazer" }, { id: "c2", name: "Fazendo" }, { id: "c3", name: "Feito" }],
+    pessoas: new Map([["ana", "Ana"], ["bia", "Bia"]]),
+    projetos: new Map([["p1", "Vestibular"]]),
+  };
+  const resumo = (gs: { titulo: string | null; tarefas: { id: string }[] }[]) => gs.map((g) => [g.titulo, g.tarefas.map((t) => t.id)]);
+
+  it("por coluna, na ordem das colunas e sem grupo vazio", () => {
+    expect(resumo(agrupar(tarefas, "coluna", nomes))).toEqual([["A fazer", ["2", "3"]], ["Fazendo", ["1"]]]);
+  });
+  it("por responsável, a tarefa repete em cada um; sem responsável por último", () => {
+    expect(resumo(agrupar(tarefas, "responsavel", nomes))).toEqual([
+      ["Ana", ["1"]], ["Bia", ["1", "3"]], ["Sem responsável", ["2"]],
+    ]);
+  });
+  it("por projeto, sem projeto por último; nenhum = um grupo sem título", () => {
+    expect(resumo(agrupar(tarefas, "projeto", nomes))).toEqual([["Vestibular", ["1", "3"]], ["Sem projeto", ["2"]]]);
+    expect(resumo(agrupar(tarefas, "nenhum", nomes))).toEqual([[null, ["1", "2", "3"]]]);
   });
 });

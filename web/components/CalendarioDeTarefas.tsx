@@ -1,14 +1,15 @@
 "use client";
-// A visualização em calendário do quadro: cada tarefa no dia do prazo, ou na faixa
-// do início ao prazo. Arrastar muda o prazo; clicar abre a tarefa.
+// A visualização em calendário do quadro: cada tarefa no dia do prazo.
+// Arrastar muda o prazo; clicar abre a tarefa.
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Calendario from "@/components/Calendario";
+import { PreviaDaTarefa } from "@/components/PreviaDaTarefa";
 import { useAvisar } from "@/components/Toasts";
-import { listarDescendentes, updateTask, type ApiError, type Task } from "@/lib/api";
+import { listMembers, listarDescendentes, updateTask, type ApiError, type Task } from "@/lib/api";
 import { dataParaTela } from "@/lib/baseTable";
 import type { ItemDoCalendario } from "@/lib/calendario";
-import { deadlineTonePorColuna, type Coluna } from "@/lib/coluna";
+import { deadlineTonePorColuna, semanticaTerminal, type Coluna } from "@/lib/coluna";
 import { DEADLINE_COLOR } from "@/lib/status";
 
 type Item = ItemDoCalendario & { task: Task };
@@ -26,6 +27,7 @@ export default function CalendarioDeTarefas({
   colunas,
   onAbrir,
   onAtualizada,
+  nomesDosProjetos,
 }: {
   /** As da tela, já filtradas como no kanban. */
   tarefas: Task[];
@@ -33,11 +35,19 @@ export default function CalendarioDeTarefas({
   onAbrir: (t: Task) => void;
   /** Uma tarefa de `tarefas` salva: a tela atualiza a lista dela. */
   onAtualizada: (t: Task) => void;
+  /** Para a prévia dizer o projeto. */
+  nomesDosProjetos?: ReadonlyMap<string, string>;
 }) {
   const avisar = useAvisar();
   // `null` = desligado.
   const [subtarefas, setSubtarefas] = useState<Task[] | null>(null);
   const [carregando, setCarregando] = useState(false);
+  const [nomes, setNomes] = useState<Map<string, string>>(new Map());
+  useEffect(() => {
+    listMembers()
+      .then((ms) => setNomes(new Map(ms.map((m) => [m.id, m.name]))))
+      .catch(() => {});
+  }, []);
   const colunaPorId = new Map(colunas.map((c) => [c.id, c]));
   const porId = new Map([...tarefas, ...(subtarefas ?? [])].map((t) => [t.id, t]));
 
@@ -57,11 +67,12 @@ export default function CalendarioDeTarefas({
       id: t.id,
       task: t,
       titulo: t.title,
-      inicio: t.start_date,
       fim: t.due_date,
       cor: coluna?.color,
       antes: caminho(t),
-      corDoTexto: tom ? DEADLINE_COLOR[tom] : undefined,
+      corDoAviso: tom ? DEADLINE_COLOR[tom] : undefined,
+      pessoas: (t.assignee_ids ?? []).map((id) => ({ id, name: nomes.get(id) ?? "" })),
+      esmaecido: !!coluna && semanticaTerminal(coluna.semantic),
     };
   });
 
@@ -102,6 +113,9 @@ export default function CalendarioDeTarefas({
       podeArrastar
       onSoltar={soltar}
       onAbrir={(i) => onAbrir(i.task)}
+      previa={(i) => (
+        <PreviaDaTarefa task={i.task} ctx={{ colunaPorId, nomesDasPessoas: nomes, nomesDosProjetos }} />
+      )}
       acimaDoSemData={
         <button
           type="button"

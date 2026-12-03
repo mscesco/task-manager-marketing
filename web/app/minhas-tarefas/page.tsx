@@ -945,7 +945,8 @@ function Minhas() {
           />
         </div>
       ) : (
-        <div className={vista === "kanban" ? "" : "max-w-[1100px]"}>
+        // Só a lista tem largura de leitura; calendário e cronograma usam a tela toda.
+        <div className={vista === "lista" ? "max-w-[1100px]" : ""}>
           {barraFiltros()}
 
           {vista === "lista" ? (
@@ -998,6 +999,8 @@ function Minhas() {
               colunas={[...(indice?.values() ?? [])].map((o) => o.coluna)}
               onAbrir={abrirDetalhe}
               onAtualizada={aoUpsert}
+              nomesDosProjetos={projectNames}
+              chave="minhas-tarefas"
             />
           ) : vista === "calendario" ? (
             <CalendarioDeTarefas
@@ -1005,6 +1008,7 @@ function Minhas() {
               colunas={[...(indice?.values() ?? [])].map((o) => o.coluna)}
               onAbrir={abrirDetalhe}
               onAtualizada={aoUpsert}
+              nomesDosProjetos={projectNames}
             />
           ) : porRelacao.length === 0 ? (
             <div className="muted" style={{ padding: "20px 2px", fontSize: 14 }}>

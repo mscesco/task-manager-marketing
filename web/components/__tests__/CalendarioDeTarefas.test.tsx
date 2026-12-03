@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 
 import CalendarioDeTarefas, { recusaDoPrazo } from "@/components/CalendarioDeTarefas";
 import type { Task } from "@/lib/api";
@@ -108,5 +108,49 @@ describe("CalendarioDeTarefas", () => {
     fireEvent.click(screen.getByRole("button", { name: "Mostrar subtarefas" }));
     await waitFor(() => expect(screen.getByTitle("Campanha › Arte")).toBeTruthy());
     expect(screen.getByRole("button", { name: "Mostrar subtarefas" }).getAttribute("aria-pressed")).toBe("true");
+  });
+});
+
+describe("CalendarioDeTarefas -- dia cheio e semana", () => {
+  const cinco = ["A", "B", "C", "D", "E"].map((t, i) => task({ id: String(i), title: `Post ${t}`, due_date: HOJE }));
+
+  it("no mês, 3 cartões por dia e o resto em +N mais", () => {
+    render(<CalendarioDeTarefas tarefas={cinco} colunas={[COL]} onAbrir={vi.fn()} onAtualizada={vi.fn()} />);
+    const celula = document.querySelector(`td[data-dia="${HOJE}"]`)!;
+    expect(celula.querySelectorAll("li")).toHaveLength(3);
+    fireEvent.click(screen.getByRole("button", { name: "Mais 2 tarefas" }));
+    expect(screen.getByRole("dialog").querySelectorAll("li")).toHaveLength(5);
+    // Abrir uma tarefa da lista fecha a lista (o detalhe abre por cima).
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Post E" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("na semana, todos os cartões do dia aparecem", () => {
+    render(<CalendarioDeTarefas tarefas={cinco} colunas={[COL]} onAbrir={vi.fn()} onAtualizada={vi.fn()} />);
+    fireEvent.click(screen.getByRole("button", { name: "Semana" }));
+    expect(document.querySelectorAll("tbody tr")).toHaveLength(1);
+    expect(document.querySelector(`td[data-dia="${HOJE}"]`)!.querySelectorAll("li")).toHaveLength(5);
+    expect(screen.queryByRole("button", { name: /^Mais \d/ })).toBeNull();
+  });
+});
+
+describe("CalendarioDeTarefas -- prévia", () => {
+  it("parar o mouse mostra a prévia; sair esconde", () => {
+    vi.useFakeTimers();
+    try {
+      const t = task({ id: "1", title: "Campanha", due_date: HOJE, subtask_total: 4, subtask_done: 1 });
+      render(<CalendarioDeTarefas tarefas={[t]} colunas={[COL]} onAbrir={vi.fn()} onAtualizada={vi.fn()} />);
+      const cartao = screen.getByRole("button", { name: "Campanha" }).closest("li")!;
+      fireEvent.pointerEnter(cartao, { pointerType: "mouse" });
+      expect(screen.queryByRole("tooltip")).toBeNull();
+      act(() => vi.advanceTimersByTime(450));
+      const balao = screen.getByRole("tooltip");
+      expect(balao.textContent).toContain("1 de 4 subtarefas");
+      expect(balao.textContent).toContain("A fazer");
+      fireEvent.pointerLeave(cartao);
+      expect(screen.queryByRole("tooltip")).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

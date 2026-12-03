@@ -1450,6 +1450,8 @@ export default function Board({
           colunas={colunas}
           onAbrir={abrirDetalhe}
           onAtualizada={aoUpsert}
+          nomesDosProjetos={projectNames}
+          chave={projectId ? `projeto:${projectId}` : boardId ? `quadro:${boardId}` : subteamId ? `subtime:${subteamId}` : `geral:${rootTeamId ?? ""}`}
         />
       ) : vista === "calendario" ? (
         <CalendarioDeTarefas
@@ -1457,6 +1459,7 @@ export default function Board({
           colunas={colunas}
           onAbrir={abrirDetalhe}
           onAtualizada={aoUpsert}
+          nomesDosProjetos={projectNames}
         />
       ) : vista === "lista" ? (
         <ListaDeTarefas
