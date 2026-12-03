@@ -9,7 +9,7 @@ import { agoraNoWorkspace } from "@/lib/prazo";
 
 vi.mock("@/lib/api", async (importOriginal) => {
   const real = await importOriginal<typeof import("@/lib/api")>();
-  return { ...real, updateTask: vi.fn(), listarFilhas: vi.fn() };
+  return { ...real, updateTask: vi.fn(), listarDescendentes: vi.fn() };
 });
 const avisar = vi.fn();
 vi.mock("@/components/Toasts", () => ({ useAvisar: () => avisar }));
@@ -94,7 +94,7 @@ describe("CalendarioDeTarefas", () => {
   });
 
   it("Mostrar subtarefas busca as filhas e mostra o caminho", async () => {
-    vi.mocked(api.listarFilhas).mockResolvedValue([
+    vi.mocked(api.listarDescendentes).mockResolvedValue([
       task({ id: "f", title: "Arte", parent_task_id: "1", depth: 1, due_date: HOJE }),
     ]);
     render(

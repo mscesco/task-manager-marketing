@@ -22,6 +22,7 @@ import TaskDetail from "@/components/TaskDetail";
 import TaskCard from "@/components/TaskCard";
 import TrocaDeVista from "@/components/TrocaDeVista";
 import CalendarioDeTarefas from "@/components/CalendarioDeTarefas";
+import CronogramaDeTarefas from "@/components/CronogramaDeTarefas";
 import { useVistaGuardada, type Vista } from "@/lib/vista";
 
 import {
@@ -66,7 +67,7 @@ import { Esqueleto } from "@/components/Loading";
 import Entrada, { useEntrada } from "@/components/Entrada";
 import { useAvisar } from "@/components/Toasts";
 
-const VISTAS_DE_MINHAS_TAREFAS: readonly Vista[] = ["lista", "kanban", "calendario"];
+const VISTAS_DE_MINHAS_TAREFAS: readonly Vista[] = ["lista", "kanban", "calendario", "cronograma"];
 const RELATION_LABEL: Record<string, string> = {
   assignee: "Responsável",
   creator: "Criei",
@@ -991,6 +992,13 @@ function Minhas() {
                   ))}
               </Entrada>
             )
+          ) : vista === "cronograma" ? (
+            <CronogramaDeTarefas
+              tarefas={porRelacao}
+              colunas={[...(indice?.values() ?? [])].map((o) => o.coluna)}
+              onAbrir={abrirDetalhe}
+              onAtualizada={aoUpsert}
+            />
           ) : vista === "calendario" ? (
             <CalendarioDeTarefas
               tarefas={porRelacao}

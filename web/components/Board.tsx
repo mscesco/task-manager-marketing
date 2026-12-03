@@ -87,9 +87,10 @@ import { useAvisar } from "@/components/Toasts";
 import TrocaDeVista from "@/components/TrocaDeVista";
 import ListaDeTarefas from "@/components/ListaDeTarefas";
 import CalendarioDeTarefas from "@/components/CalendarioDeTarefas";
+import CronogramaDeTarefas from "@/components/CronogramaDeTarefas";
 import { useVistaGuardada, type Vista } from "@/lib/vista";
 
-const VISTAS_DO_QUADRO: readonly Vista[] = ["kanban", "lista", "calendario"];
+const VISTAS_DO_QUADRO: readonly Vista[] = ["kanban", "lista", "calendario", "cronograma"];
 
 type FiltroPrazo = "todos" | "atrasadas" | "em-dia";
 
@@ -1443,6 +1444,13 @@ export default function Board({
         ) : (
           <EmptyState onNova={() => setCriando(true)} />
         )
+      ) : vista === "cronograma" ? (
+        <CronogramaDeTarefas
+          tarefas={ordenadas}
+          colunas={colunas}
+          onAbrir={abrirDetalhe}
+          onAtualizada={aoUpsert}
+        />
       ) : vista === "calendario" ? (
         <CalendarioDeTarefas
           tarefas={ordenadas}

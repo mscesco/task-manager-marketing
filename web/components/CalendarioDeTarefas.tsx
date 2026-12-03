@@ -5,21 +5,13 @@
 import { useState } from "react";
 import Calendario from "@/components/Calendario";
 import { useAvisar } from "@/components/Toasts";
-import { listarFilhas, updateTask, type ApiError, type Task } from "@/lib/api";
+import { listarDescendentes, updateTask, type ApiError, type Task } from "@/lib/api";
 import { dataParaTela } from "@/lib/baseTable";
 import type { ItemDoCalendario } from "@/lib/calendario";
 import { deadlineTonePorColuna, type Coluna } from "@/lib/coluna";
 import { DEADLINE_COLOR } from "@/lib/status";
 
 type Item = ItemDoCalendario & { task: Task };
-
-/** As subtarefas de `tarefas`, em todos os níveis (só desce em quem tem filha). */
-async function descendentes(tarefas: readonly Task[]): Promise<Task[]> {
-  const comFilhas = tarefas.filter((t) => (t.subtask_total ?? 0) > 0);
-  if (comFilhas.length === 0) return [];
-  const filhas = (await Promise.all(comFilhas.map((t) => listarFilhas(t.id)))).flat();
-  return [...filhas, ...(await descendentes(filhas))];
-}
 
 /** "O prazo vai para `dia`": `null` se pode, o motivo se não pode. */
 export function recusaDoPrazo(task: Pick<Task, "start_date">, dia: string): string | null {
@@ -79,7 +71,7 @@ export default function CalendarioDeTarefas({
     try {
       const ja = new Set(tarefas.map((t) => t.id));
       // Em Minhas tarefas a lista já pode trazer subtarefas: não repetir.
-      setSubtarefas((await descendentes(tarefas)).filter((t) => !ja.has(t.id)));
+      setSubtarefas((await listarDescendentes(tarefas)).filter((t) => !ja.has(t.id)));
     } catch (e) {
       avisar((e as ApiError).message || "Não consegui carregar as subtarefas.");
     } finally {
