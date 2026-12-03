@@ -691,3 +691,50 @@ class BoardDeleteResponse(BaseModel):
     compara com o numero da confirmacao."""
 
     tarefas_apagadas: int
+
+
+# --------------------------------------------------------
+# Modelos de tarefa
+# --------------------------------------------------------
+class TemplateNodeIn(BaseModel):
+    """Uma tarefa do modelo. Os limites da arvore inteira ficam no servico."""
+
+    title: str = Field(min_length=1, max_length=255)
+    description: str = Field(default="", max_length=_DESCRIPTION_MAX)
+    start_offset: int | None = Field(default=None, ge=0, le=365)
+    due_offset: int | None = Field(default=None, ge=0, le=365)
+    assignee_ids: list[uuid.UUID] = Field(default_factory=list, max_length=20)
+    links: list[LinkIn] = Field(default_factory=list, max_length=20)
+    children: list[TemplateNodeIn] = Field(default_factory=list, max_length=100)
+
+
+class TaskTemplateCreateRequest(BaseModel):
+    """`team_id` pode ser um subtime: o catalogo e sempre o da raiz dele."""
+
+    team_id: uuid.UUID
+    name: str = Field(min_length=1, max_length=120)
+    tree: TemplateNodeIn
+
+
+class TaskTemplateUpdateRequest(BaseModel):
+    name: str | None = Field(default=None, min_length=1, max_length=120)
+    tree: TemplateNodeIn | None = None
+
+
+class TaskTemplateResponse(BaseModel):
+    """O modelo com os responsaveis que ainda alcancam o time raiz."""
+
+    model_config = {"from_attributes": True}
+
+    id: uuid.UUID
+    team_id: uuid.UUID
+    name: str
+    tree: dict
+    created_by: uuid.UUID
+    created_at: datetime
+    updated_at: datetime
+
+    @computed_field  # type: ignore[prop-decorator]
+    @property
+    def can_update(self) -> bool:
+        return can_in("project.update", self.team_id)

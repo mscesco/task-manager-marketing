@@ -42,6 +42,7 @@ from app.db.models import (
     ProjectStatusOption,
     ProjectTag,
     Solicitation,
+    TaskTemplate,
     User,
 )
 from app.db.models.boards import Board, BoardColumn
@@ -241,6 +242,13 @@ async def _mundo(db) -> dict:
         db.add(status)
         await db.flush()
         rotulos[chave] = status.id
+    for chave, time, autor in (("modelo_mkt", mkt, alvo_mkt), ("modelo_com", com, alvo_com)):
+        modelo = TaskTemplate(
+            workspace_id=ws, team_id=time, name="M", tree={"title": "T"}, created_by=autor
+        )
+        db.add(modelo)
+        await db.flush()
+        rotulos[chave] = modelo.id
 
     # --- formularios pelo servico, e uma solicitacao cada
     with acting_as(workspace_id=ws, user_id=admin, team_tree=arvore, org_role="ADMIN"):
@@ -810,6 +818,26 @@ MATRIZ: tuple[Linha, ...] = (
                   (OK, OK, OCULTO, OCULTO, OCULTO, NEGADO)),
         )
     ),
+    # ---------------------------------------------------- modelos de tarefa
+    # A mesma regra de categoria e tag: `project.update` no time raiz.
+    Linha("task_template", "criar no Marketing", "post", f"{T}/task-templates",
+          {"team_id": "{mkt}", "name": "Novo", "tree": {"title": "T"}},
+          (OK, OK, OK, OK, NEGADO, OK)),
+    Linha("task_template", "criar no Comercial", "post", f"{T}/task-templates",
+          {"team_id": "{com}", "name": "Novo", "tree": {"title": "T"}},
+          (OK, OK, 422, 422, 422, NEGADO)),
+    Linha("task_template", "renomear do Marketing", "patch",
+          f"{T}/task-templates/{{modelo_mkt}}", {"name": "Outro"},
+          (OK, OK, OK, OK, NEGADO, OK)),
+    Linha("task_template", "renomear do Comercial", "patch",
+          f"{T}/task-templates/{{modelo_com}}", {"name": "Outro"},
+          (OK, OK, OCULTO, OCULTO, OCULTO, NEGADO)),
+    Linha("task_template", "apagar do Marketing", "delete",
+          f"{T}/task-templates/{{modelo_mkt}}", None,
+          (OK, OK, OK, OK, NEGADO, OK)),
+    Linha("task_template", "apagar do Comercial", "delete",
+          f"{T}/task-templates/{{modelo_com}}", None,
+          (OK, OK, OCULTO, OCULTO, OCULTO, NEGADO)),
     # ---------------------------------------------------------- links
     # Sem verbo proprio: tem de bater com `task.update`/`project.update` acima.
     Linha("task.links", "ler os da do Marketing", "get",
