@@ -250,3 +250,13 @@ async def test_links_are_kept(db) -> None:
                               json={"template_id": r.json()["id"], "team_id": str(w["sub"])})
         links = await c.get(f"/api/v1/tasks/{criada.json()['id']}/links")
     assert [link["url"] for link in links.json()] == ["https://drive.google.com/x"]
+
+
+async def test_team_listing_says_where_templates_are_managed(db) -> None:
+    w = await _world(db)
+    await db.commit()
+    async with cliente(db, w["ctx"]) as c:
+        r = await c.get("/api/v1/workspaces/current/teams")
+    flags = {i["id"]: i["can_manage_templates"] for i in r.json()["items"]}
+    assert flags[str(w["root"])] is True
+    assert flags[str(w["sub"])] is False

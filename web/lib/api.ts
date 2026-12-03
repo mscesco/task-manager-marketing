@@ -523,6 +523,8 @@ export type Team = {
   can_create_base?: boolean;
   // Pode criar formulário de solicitação neste time (subtime vale)? Ausente = "não".
   can_create_form?: boolean;
+  // Pode criar e editar os modelos de tarefa deste time (só time raiz)? Ausente = "não".
+  can_manage_templates?: boolean;
 };
 
 type TeamListResponse = { items: Team[]; total: number };
@@ -1684,6 +1686,76 @@ export async function deleteProjectStatus(id: string, destinationId?: string): P
 /** Apagar a categoria deixa os projetos sem categoria; apagar a tag a tira dos projetos. */
 export async function deleteProjectLabel(kind: ProjectLabelKind, id: string): Promise<void> {
   await api<void>(`/api/v1/project-${kind}/${id}`, { method: "DELETE" });
+}
+
+// ---- Modelos de tarefa: catálogo do time raiz. Não são tarefas.
+
+/** Uma tarefa do modelo; os prazos são dias corridos a partir do dia de partida. */
+export type TemplateNode = {
+  title: string;
+  description: string;
+  start_offset: number | null;
+  due_offset: number | null;
+  assignee_ids: string[];
+  links: { title: string; url: string }[];
+  children: TemplateNode[];
+};
+
+export type TaskTemplate = {
+  id: string;
+  team_id: string;
+  name: string;
+  tree: TemplateNode;
+  created_by: string;
+  created_at: string;
+  updated_at: string;
+  can_update: boolean;
+};
+
+export async function listTaskTemplates(teamId: string | null): Promise<TaskTemplate[]> {
+  const q = teamId ? `?team_id=${encodeURIComponent(teamId)}` : "";
+  return api<TaskTemplate[]>(`/api/v1/task-templates${q}`);
+}
+
+export async function getTaskTemplate(id: string): Promise<TaskTemplate> {
+  return api<TaskTemplate>(`/api/v1/task-templates/${id}`);
+}
+
+export async function createTaskTemplate(input: {
+  team_id: string;
+  name: string;
+  tree: TemplateNode;
+}): Promise<TaskTemplate> {
+  return api<TaskTemplate>("/api/v1/task-templates", { method: "POST", body: input });
+}
+
+export async function updateTaskTemplate(
+  id: string,
+  patch: { name?: string; tree?: TemplateNode },
+): Promise<TaskTemplate> {
+  return api<TaskTemplate>(`/api/v1/task-templates/${id}`, { method: "PATCH", body: patch });
+}
+
+/** O formulário que usava o modelo volta a criar tarefa simples. */
+export async function deleteTaskTemplate(id: string): Promise<void> {
+  await api<void>(`/api/v1/task-templates/${id}`, { method: "DELETE" });
+}
+
+/** "Salvar como modelo": o rascunho para revisar; não grava. */
+export async function draftTemplateFromTask(taskId: string): Promise<{ name: string; tree: TemplateNode }> {
+  return api(`/api/v1/task-templates/from-task/${taskId}`, { method: "POST" });
+}
+
+export async function createTaskFromTemplate(input: {
+  template_id: string;
+  team_id: string;
+  board_id?: string | null;
+  project_id?: string | null;
+  base_date?: string;
+  tree?: TemplateNode;
+  assignee_ids?: string[];
+}): Promise<Task> {
+  return api<Task>("/api/v1/tasks/from-template", { method: "POST", body: input });
 }
 
 // ---- Chaves de API (Spec 065): da própria pessoa, só com o login da tela.

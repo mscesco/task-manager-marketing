@@ -73,6 +73,8 @@ class TeamListItem(TeamResponse):
     can_create_base: bool
     #: Mesma pergunta do `SolicitationFormService.criar_formulario`.
     can_create_form: bool
+    #: Mesma pergunta do `TaskTemplateService.create`: `False` para todo subtime.
+    can_manage_templates: bool
 
 
 class TeamCreateRequest(BaseModel):

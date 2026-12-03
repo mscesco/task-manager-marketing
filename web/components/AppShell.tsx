@@ -72,6 +72,7 @@ import {
   Monitor,
   Table2,
   House,
+  LayoutTemplate,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
@@ -246,6 +247,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
 
   // Itens simples (fora do grupo Quadros).
   const nav: { href: string; label: string; icon: LucideIcon }[] = [
+    { href: "/modelos", label: "Modelos", icon: LayoutTemplate },
     { href: "/projetos", label: "Projetos", icon: FolderKanban },
     { href: "/minhas-tarefas", label: "Minhas tarefas", icon: ListChecks },
     ...(podeVerSolicitacoes
