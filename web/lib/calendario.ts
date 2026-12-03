@@ -12,9 +12,16 @@ export type ItemDoCalendario = {
   cor?: string;
   /** Texto pequeno antes do título (ex.: o caminho da subtarefa). */
   antes?: string;
-  /** Cor do título (ex.: o aviso de prazo), um token `var(--x)` de texto. */
-  corDoTexto?: string;
+  /** Cor da borda esquerda do cartão (ex.: o aviso de prazo), um token `var(--x)`. */
+  corDoAviso?: string;
+  /** Quem está no item; o cartão mostra o primeiro e "+N". */
+  pessoas?: { id: string; name: string }[];
+  /** Item encerrado (concluído, cancelado): o cartão fica apagado. */
+  esmaecido?: boolean;
 };
+
+/** Quantos cartões cabem num dia do mês antes do "+N mais". */
+export const LIMITE_POR_DIA = 3;
 
 /** Os itens de cada dia de `dias`, na ordem recebida, e os que não têm dia. */
 export function itensPorDia<T extends ItemDoCalendario>(
@@ -38,11 +45,16 @@ export function itensPorDia<T extends ItemDoCalendario>(
   return { porDia, semData };
 }
 
-/** Onde o chip do item fica dentro da faixa: o canto arredondado só nas pontas. */
-export function pontaDaFaixa(item: ItemDoCalendario, dia: string): "unico" | "inicio" | "meio" | "fim" {
-  const de = item.inicio && item.fim && item.inicio < item.fim ? item.inicio : item.fim;
-  if (de === item.fim) return "unico";
-  if (dia === de) return "inicio";
-  if (dia === item.fim) return "fim";
-  return "meio";
+/**
+ * O que o item é neste dia: 0 = vence nele, 1 = começa nele, 2 = só passa por ele.
+ * O dia mostra primeiro o que vence; quem só passa vira cartão de uma linha.
+ */
+export function pesoNoDia(item: ItemDoCalendario, dia: string): 0 | 1 | 2 {
+  if (item.fim === dia) return 0;
+  if (item.inicio === dia) return 1;
+  return 2;
+}
+
+export function ordenarDoDia<T extends ItemDoCalendario>(itens: readonly T[], dia: string): T[] {
+  return [...itens].sort((a, b) => pesoNoDia(a, dia) - pesoNoDia(b, dia));
 }

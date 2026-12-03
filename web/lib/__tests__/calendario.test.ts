@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { itensPorDia, pontaDaFaixa, type ItemDoCalendario } from "@/lib/calendario";
+import { itensPorDia, ordenarDoDia, pesoNoDia, type ItemDoCalendario } from "@/lib/calendario";
 
 const item = (id: string, inicio: string | null, fim: string | null): ItemDoCalendario => ({
   id, titulo: id, inicio, fim,
@@ -31,12 +31,12 @@ describe("itensPorDia", () => {
   });
 });
 
-describe("pontaDaFaixa", () => {
-  const faixa = item("f", "2026-12-07", "2026-12-09");
-  it("arredonda só as pontas", () => {
-    expect(pontaDaFaixa(faixa, "2026-12-07")).toBe("inicio");
-    expect(pontaDaFaixa(faixa, "2026-12-08")).toBe("meio");
-    expect(pontaDaFaixa(faixa, "2026-12-09")).toBe("fim");
-    expect(pontaDaFaixa(item("u", null, "2026-12-09"), "2026-12-09")).toBe("unico");
+describe("ordem do dia", () => {
+  it("o que vence vem antes do que começa, e o que só passa por último", () => {
+    const passa = { id: "p", titulo: "P", inicio: "2026-12-01", fim: "2026-12-20" };
+    const comeca = { id: "c", titulo: "C", inicio: "2026-12-10", fim: "2026-12-12" };
+    const vence = { id: "v", titulo: "V", inicio: null, fim: "2026-12-10" };
+    expect(ordenarDoDia([passa, comeca, vence], "2026-12-10").map((i) => i.id)).toEqual(["v", "c", "p"]);
+    expect(pesoNoDia(passa, "2026-12-10")).toBe(2);
   });
 });

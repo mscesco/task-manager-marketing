@@ -110,3 +110,23 @@ describe("CalendarioDeTarefas", () => {
     expect(screen.getByRole("button", { name: "Mostrar subtarefas" }).getAttribute("aria-pressed")).toBe("true");
   });
 });
+
+describe("CalendarioDeTarefas -- dia cheio e semana", () => {
+  const cinco = ["A", "B", "C", "D", "E"].map((t, i) => task({ id: String(i), title: `Post ${t}`, due_date: HOJE }));
+
+  it("no mês, 3 cartões por dia e o resto em +N mais", () => {
+    render(<CalendarioDeTarefas tarefas={cinco} colunas={[COL]} onAbrir={vi.fn()} onAtualizada={vi.fn()} />);
+    const celula = document.querySelector(`td[data-dia="${HOJE}"]`)!;
+    expect(celula.querySelectorAll("li")).toHaveLength(3);
+    fireEvent.click(screen.getByRole("button", { name: "+2 mais" }));
+    expect(screen.getByRole("dialog").querySelectorAll("li")).toHaveLength(5);
+  });
+
+  it("na semana, todos os cartões do dia aparecem", () => {
+    render(<CalendarioDeTarefas tarefas={cinco} colunas={[COL]} onAbrir={vi.fn()} onAtualizada={vi.fn()} />);
+    fireEvent.click(screen.getByRole("button", { name: "Semana" }));
+    expect(document.querySelectorAll("tbody tr")).toHaveLength(1);
+    expect(document.querySelector(`td[data-dia="${HOJE}"]`)!.querySelectorAll("li")).toHaveLength(5);
+    expect(screen.queryByRole("button", { name: /mais$/ })).toBeNull();
+  });
+});
