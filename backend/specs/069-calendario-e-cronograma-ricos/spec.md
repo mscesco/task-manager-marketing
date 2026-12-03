@@ -64,10 +64,14 @@ do tempo deixa um vazio à direita.
 ## Ajustes na implementação
 
 - A semana vai de domingo a sábado, como o mês já ia (a P3 dizia segunda a domingo).
-- No dia do mês, o que vence vem primeiro, depois o que começa; quem só passa pelo
-  dia vira cartão de uma linha. Sem isso, as tarefas longas ocupavam os 3 lugares
-  de todos os dias e escondiam os prazos.
-- Abaixo de 1280 px o "Sem data" do calendário desce, como no cronograma.
+- **Calendário: a tarefa aparece só no dia do prazo** (decisão dela, 03/12, depois de
+  ver o cartão repetido em todos os dias do início ao prazo). Revoga a parte da D1
+  que mantinha a repetição.
+- **Cronograma cabe na tela** (pedido dela, 03/12): a linha do tempo ocupa
+  exatamente a largura, sem rolar de lado; o quadro cabe na altura da janela e só a
+  lista rola, com o cabeçalho das datas fixo.
+- Abaixo de 1280 px o "Sem data" desce no calendário e vira uma faixa em cima no
+  cronograma (para ele continuar cabendo na altura).
 - Nos meses do cronograma, sem sombra de fim de semana (viraria listras finas).
 
 ## Fatias (um commit cada, um PR só saindo de `main`)
