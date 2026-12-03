@@ -20,6 +20,9 @@ import { agoraNoWorkspace } from "@/lib/prazo";
 import TaskModal from "@/components/TaskModal";
 import TaskDetail from "@/components/TaskDetail";
 import TaskCard from "@/components/TaskCard";
+import TrocaDeVista from "@/components/TrocaDeVista";
+import { useVistaGuardada, type Vista } from "@/lib/vista";
+
 import {
   PRIORITY_LABEL,
   PRIORITY_COLOR,
@@ -61,6 +64,8 @@ import { motion } from "motion/react";
 import { Esqueleto } from "@/components/Loading";
 import Entrada, { useEntrada } from "@/components/Entrada";
 import { useAvisar } from "@/components/Toasts";
+
+const VISTAS_DE_MINHAS_TAREFAS: readonly Vista[] = ["lista", "kanban"];
 const RELATION_LABEL: Record<string, string> = {
   assignee: "Responsável",
   creator: "Criei",
@@ -141,8 +146,8 @@ function Minhas() {
   const timeDaLista = useActiveTeamId();
   const [timeDoQuadro, setTimeDoQuadro] = useState<string | null>(null);
 
-  // Vista: lista (agrupada por prazo) x quadro (kanban por status). Sessao-only.
-  const [vista, setVista] = useState<"lista" | "quadro">("lista");
+  // Vista: lista (agrupada por prazo) x kanban, guardada no navegador.
+  const [vista, setVista] = useVistaGuardada("minhas-tarefas", VISTAS_DE_MINHAS_TAREFAS);
   // Ordenação (`lib/ordenacao.ts`) só no modo quadro; a lista já agrupa por dia.
   const [ordenacao, setOrdenacao] = useState<Ordenacao>("criacao");
   // Drag no modo quadro (mesmo padrao do Board).
@@ -571,7 +576,7 @@ function Minhas() {
       ? filhosDoFocado.filter((f) => f.parent_task_id === focado.id)
       : filhosFocado;
 
-  const visiveis = vista === "quadro" ? porRelacao.length : filtrados.length;
+  const visiveis = vista === "kanban" ? porRelacao.length : filtrados.length;
   const todosLigados = semanticasOn.size === SEMANTICAS.length;
   // Coluna real da tarefa, pelo índice (o `colunaPorId` só tem as colunas do quadro geral).
   const colunaPorId = new Map(colunas.map((c) => [c.id, c]));
@@ -766,7 +771,7 @@ function Minhas() {
         />
 
         {/* Ordenação só no modo quadro, fora dos filtros: não esconde tarefa. */}
-        {vista === "quadro" && (
+        {vista === "kanban" && (
           <select
             value={ordenacao}
             onChange={(e) => setOrdenacao(e.target.value as Ordenacao)}
@@ -799,7 +804,7 @@ function Minhas() {
                 : (timeDoQuadro ?? "")
             }
             onChange={(e) => {
-              if (vista === "quadro") {
+              if (vista === "kanban") {
                 setTimeDoQuadro(e.target.value || null);
                 return;
               }
@@ -820,27 +825,7 @@ function Minhas() {
           </select>
         )}
 
-        {/* Alterna lista/quadro (só na sessão); no quadro, as colunas da API viram o kanban. */}
-        <div style={{ display: "inline-flex", gap: 4 }}>
-          {(["lista", "quadro"] as const).map((v) => (
-            <button
-              key={v}
-              type="button"
-              onClick={() => setVista(v)}
-              aria-pressed={vista === v}
-              className="tappable"
-              style={{
-                padding: "5px 12px", borderRadius: 999, fontSize: 12,
-                fontWeight: 600, cursor: "pointer", lineHeight: 1,
-                border: "1px solid var(--border)",
-                background: vista === v ? "var(--accent-soft)" : "var(--surface-2)",
-                color: vista === v ? "var(--accent)" : "var(--text-faint)",
-              }}
-            >
-              {v === "lista" ? "Lista" : "Quadro"}
-            </button>
-          ))}
-        </div>
+        <TrocaDeVista vistas={VISTAS_DE_MINHAS_TAREFAS} valor={vista} onChange={setVista} />
 
         {vista === "lista" && (
           <>
@@ -913,7 +898,7 @@ function Minhas() {
         )}
 
         {/* Na lista o checkbox fica junto de "Limpar"; no quadro (sem chips), nesta linha. */}
-        {vista === "quadro" && arquivadasCheck}
+        {vista === "kanban" && arquivadasCheck}
       </div>
     );
   }
@@ -958,7 +943,7 @@ function Minhas() {
           />
         </div>
       ) : (
-        <div className={vista === "quadro" ? "" : "max-w-[1100px]"}>
+        <div className={vista === "kanban" ? "" : "max-w-[1100px]"}>
           {barraFiltros()}
 
           {vista === "lista" ? (
