@@ -4,7 +4,7 @@
 // Enter) abre a tarefa, que é o caminho pelo teclado. No celular não abre.
 
 import { useEffect, useRef, useState, type PointerEvent as EventoDePonteiro } from "react";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
 import Avatar from "@/components/Avatar";
 import EmptyState from "@/components/EmptyState";
 import { ComPrevia, PreviaDaTarefa } from "@/components/PreviaDaTarefa";
@@ -14,12 +14,14 @@ import { dataParaTela } from "@/lib/baseTable";
 import { NOME_DO_MES, inicioDaSemana, rotuloDoDia, somarDias } from "@/lib/baseViews";
 import { deadlineTonePorColuna, semanticaTerminal, type Coluna } from "@/lib/coluna";
 import {
+  agrupar,
   aplicarArraste,
   barraNaJanela,
   diasEntre,
   extensao,
   fimDeSemana,
   janelaQueCabe,
+  type Agrupamento,
   type ModoDoArraste,
   type Zoom,
 } from "@/lib/cronograma";
@@ -32,6 +34,28 @@ const ALTURA_DA_BARRA = 26;
 const ALTURA_DO_TOPO = 48;
 const CHAVE_DA_LARGURA = "tm_cronograma_titulos";
 const TITULOS = { min: 200, max: 480, padrao: 300 };
+const ALTURA_DO_GRUPO = 32;
+const ROTULO_DO_AGRUPAMENTO: Record<Agrupamento, string> = {
+  nenhum: "Nenhum",
+  coluna: "Coluna",
+  responsavel: "Responsável",
+  projeto: "Projeto",
+};
+
+function lerGuardado(chave: string): string | null {
+  try {
+    return localStorage.getItem(chave);
+  } catch {
+    return null;
+  }
+}
+function guardar(chave: string, valor: string) {
+  try {
+    localStorage.setItem(chave, valor);
+  } catch {
+    // Sem localStorage: vale até recarregar.
+  }
+}
 
 type Arraste = { id: string; modo: ModoDoArraste; x0: number; delta: number };
 
@@ -52,6 +76,7 @@ export default function CronogramaDeTarefas({
   onAbrir,
   onAtualizada,
   nomesDosProjetos,
+  chave = "padrao",
 }: {
   /** As da tela, já filtradas como no kanban. */
   tarefas: Task[];
@@ -61,8 +86,17 @@ export default function CronogramaDeTarefas({
   onAtualizada: (t: Task) => void;
   /** Para a prévia dizer o projeto. */
   nomesDosProjetos?: ReadonlyMap<string, string>;
+  /** A tela (como a da visualização): o agrupamento e os grupos recolhidos ficam por tela. */
+  chave?: string;
 }) {
   const avisar = useAvisar();
+  const [por, setPor] = useState<Agrupamento>("nenhum");
+  const [recolhidos, setRecolhidos] = useState<Set<string>>(new Set());
+  useEffect(() => {
+    const salvo = lerGuardado(`tm_crono_agrupar:${chave}`) as Agrupamento | null;
+    setPor(salvo && salvo in ROTULO_DO_AGRUPAMENTO ? salvo : "nenhum");
+    setRecolhidos(new Set(JSON.parse(lerGuardado(`tm_crono_recolhidos:${chave}`) ?? "[]") as string[]));
+  }, [chave]);
   const celular = useFaixaDeTela() === "celular";
   const hoje = agoraNoWorkspace().data;
   const [zoom, setZoom] = useState<Zoom>("semana");
@@ -109,16 +143,43 @@ export default function CronogramaDeTarefas({
   const ctxDaPrevia = { colunaPorId, nomesDasPessoas: nomes, nomesDosProjetos };
 
   // Cada principal seguida das subtarefas dela (pelo `path`), na ordem da tela.
-  const linhas: { task: Task; nivel: number }[] = [];
-  for (const t of tarefas) {
-    linhas.push({ task: t, nivel: 0 });
-    (subtarefas ?? [])
+  const comFilhas = (t: Task) => [
+    { task: t, nivel: 0 },
+    ...(subtarefas ?? [])
       .filter((s) => s.path.startsWith(`${t.path}.`))
       .sort((a, b) => a.path.localeCompare(b.path))
-      .forEach((s) => linhas.push({ task: s, nivel: s.depth - t.depth }));
-  }
-  const comData = linhas.filter((l) => extensao(l.task));
+      .map((s) => ({ task: s, nivel: s.depth - t.depth })),
+  ];
+  const linhas = tarefas.flatMap(comFilhas);
   const semData = linhas.filter((l) => !extensao(l.task));
+  // As linhas da tela: o título de cada grupo e, se aberto, as tarefas dele com data.
+  type Fila =
+    | { tipo: "grupo"; chave: string; titulo: string; quantas: number; aberto: boolean }
+    | { tipo: "tarefa"; chave: string; task: Task; nivel: number };
+  const filas: Fila[] = agrupar(tarefas, por, {
+    colunas: [...colunas].sort((a, b) => a.position - b.position),
+    pessoas: nomes,
+    projetos: nomesDosProjetos,
+  }).flatMap((g) => {
+    const doGrupo = g.tarefas.flatMap(comFilhas).filter((l) => extensao(l.task));
+    if (doGrupo.length === 0) return [];
+    const aberto = !recolhidos.has(g.chave);
+    const tarefasDoGrupo: Fila[] = aberto
+      ? doGrupo.map((l) => ({ tipo: "tarefa", chave: `${g.chave}:${l.task.id}`, ...l }))
+      : [];
+    return g.titulo === null
+      ? tarefasDoGrupo
+      : [{ tipo: "grupo", chave: g.chave, titulo: g.titulo, quantas: doGrupo.length, aberto }, ...tarefasDoGrupo];
+  });
+  const comData = linhas.filter((l) => extensao(l.task));
+
+  function alternarGrupo(k: string) {
+    const novo = new Set(recolhidos);
+    if (novo.has(k)) novo.delete(k);
+    else novo.add(k);
+    setRecolhidos(novo);
+    guardar(`tm_crono_recolhidos:${chave}`, JSON.stringify([...novo]));
+  }
   const diasDaJanela = Array.from({ length: dias }, (_, i) => somarDias(inicio, i));
   const posHoje = diasEntre(inicio, hoje);
 
@@ -243,7 +304,26 @@ export default function CronogramaDeTarefas({
           <span className="muted ml-2 text-xs">
             {dataParaTela(inicio)} – {dataParaTela(diasDaJanela[dias - 1])}
           </span>
-          <div role="group" aria-label="Zoom" className="ml-auto inline-flex gap-1">
+          <label className="ml-auto flex items-center gap-1.5 text-sm text-ink-soft">
+            Agrupar por
+            <select
+              className="input"
+              style={{ width: "auto", padding: "2px 8px", height: 30 }}
+              value={por}
+              onChange={(e) => {
+                const v = e.target.value as Agrupamento;
+                setPor(v);
+                guardar(`tm_crono_agrupar:${chave}`, v);
+              }}
+            >
+              {(Object.keys(ROTULO_DO_AGRUPAMENTO) as Agrupamento[]).map((a) => (
+                <option key={a} value={a}>
+                  {ROTULO_DO_AGRUPAMENTO[a]}
+                </option>
+              ))}
+            </select>
+          </label>
+          <div role="group" aria-label="Zoom" className="inline-flex gap-1">
             {(["semana", "mes"] as const).map((z) => (
               <button
                 key={z}
@@ -268,12 +348,29 @@ export default function CronogramaDeTarefas({
             >
               Tarefa
             </div>
-            {comData.map(({ task, nivel }) => {
+            {filas.map((f) => {
+              if (f.tipo === "grupo") {
+                return (
+                  <button
+                    key={`g-${f.chave}`}
+                    type="button"
+                    aria-expanded={f.aberto}
+                    className="flex w-full cursor-pointer items-center gap-1.5 border-0 border-b border-border bg-surface-2 px-2.5 text-left text-[12.5px] font-semibold text-ink"
+                    style={{ height: ALTURA_DO_GRUPO }}
+                    onClick={() => alternarGrupo(f.chave)}
+                  >
+                    <ChevronDown size={14} aria-hidden style={{ transform: f.aberto ? undefined : "rotate(-90deg)" }} />
+                    <span className="min-w-0 flex-1 truncate">{f.titulo}</span>
+                    <span className="font-normal text-ink-faint">{f.quantas}</span>
+                  </button>
+                );
+              }
+              const { task, nivel } = f;
               const coluna = colunaPorId.get(task.column_id);
               const [primeira, ...outras] = task.assignee_ids ?? [];
               return (
                 <div
-                  key={task.id}
+                  key={f.chave}
                   className="flex items-center gap-2 border-b border-border text-[13px] last:border-b-0"
                   style={{ height: ALTURA_DA_LINHA, paddingLeft: 10 + nivel * 16, paddingRight: 10 }}
                 >
@@ -380,7 +477,11 @@ export default function CronogramaDeTarefas({
                 </>
               )}
 
-              {comData.map(({ task }) => {
+              {filas.map((f) => {
+                if (f.tipo === "grupo") {
+                  return <div key={`g-${f.chave}`} className="border-b border-border bg-surface-2/60" style={{ height: ALTURA_DO_GRUPO }} />;
+                }
+                const { task } = f;
                 const t = datasDe(task);
                 const b = barraNaJanela(t, inicio, dias);
                 const coluna = colunaPorId.get(task.column_id);
@@ -398,7 +499,7 @@ export default function CronogramaDeTarefas({
                 const encerrada = (coluna && semanticaTerminal(coluna.semantic)) || task.is_archived;
                 const primeira = task.assignee_ids?.[0];
                 return (
-                  <div key={task.id} className="relative border-b border-border last:border-b-0" style={{ height: ALTURA_DA_LINHA }}>
+                  <div key={f.chave} className="relative border-b border-border last:border-b-0" style={{ height: ALTURA_DA_LINHA }}>
                     {b && (
                       <ComPrevia previa={<PreviaDaTarefa task={task} ctx={ctxDaPrevia} />}>
                         {(g) => (

@@ -999,6 +999,7 @@ function Minhas() {
               onAbrir={abrirDetalhe}
               onAtualizada={aoUpsert}
               nomesDosProjetos={projectNames}
+              chave="minhas-tarefas"
             />
           ) : vista === "calendario" ? (
             <CalendarioDeTarefas

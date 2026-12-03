@@ -90,3 +90,42 @@ export function fimDeSemana(d: string): boolean {
   const dow = diaDaSemana(Number(d.slice(0, 4)), Number(d.slice(5, 7)), Number(d.slice(8)));
   return dow === 0 || dow === 6;
 }
+
+export type Agrupamento = "nenhum" | "coluna" | "responsavel" | "projeto";
+
+type ComGrupo = { column_id: string; assignee_ids?: string[]; project_id: string | null };
+
+/**
+ * As tarefas em grupos, na ordem do agrupamento. Por responsável, a tarefa entra
+ * em cada um dos dela. "Sem responsável" e "Sem projeto" vão por último; o grupo
+ * vazio não aparece. `nenhum` = um grupo só, sem título.
+ */
+export function agrupar<T extends ComGrupo>(
+  tarefas: readonly T[],
+  por: Agrupamento,
+  nomes: {
+    colunas: readonly { id: string; name: string }[];
+    pessoas: ReadonlyMap<string, string>;
+    projetos?: ReadonlyMap<string, string>;
+  },
+): { chave: string; titulo: string | null; tarefas: T[] }[] {
+  if (por === "nenhum") return [{ chave: "todas", titulo: null, tarefas: [...tarefas] }];
+  if (por === "coluna") {
+    return nomes.colunas
+      .map((c) => ({ chave: c.id, titulo: c.name, tarefas: tarefas.filter((t) => t.column_id === c.id) }))
+      .filter((g) => g.tarefas.length > 0);
+  }
+  const chavesDe = (t: T): string[] =>
+    por === "responsavel" ? (t.assignee_ids?.length ? t.assignee_ids : [""]) : [t.project_id ?? ""];
+  const nomeDe = (k: string) =>
+    por === "responsavel"
+      ? k ? (nomes.pessoas.get(k) ?? "Pessoa") : "Sem responsável"
+      : k ? (nomes.projetos?.get(k) ?? "Projeto") : "Sem projeto";
+  const grupos = new Map<string, T[]>();
+  for (const t of tarefas) for (const k of chavesDe(t)) grupos.set(k, [...(grupos.get(k) ?? []), t]);
+  return [...grupos.entries()]
+    .map(([k, ts]) => ({ chave: k || "sem", titulo: nomeDe(k), tarefas: ts }))
+    .sort((a, b) =>
+      a.chave === "sem" ? 1 : b.chave === "sem" ? -1 : a.titulo.localeCompare(b.titulo, "pt-BR"),
+    );
+}
