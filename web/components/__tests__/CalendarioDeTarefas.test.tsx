@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 
 import CalendarioDeTarefas, { recusaDoPrazo } from "@/components/CalendarioDeTarefas";
 import type { Task } from "@/lib/api";
@@ -118,8 +118,11 @@ describe("CalendarioDeTarefas -- dia cheio e semana", () => {
     render(<CalendarioDeTarefas tarefas={cinco} colunas={[COL]} onAbrir={vi.fn()} onAtualizada={vi.fn()} />);
     const celula = document.querySelector(`td[data-dia="${HOJE}"]`)!;
     expect(celula.querySelectorAll("li")).toHaveLength(3);
-    fireEvent.click(screen.getByRole("button", { name: "+2 mais" }));
+    fireEvent.click(screen.getByRole("button", { name: "Mais 2 tarefas" }));
     expect(screen.getByRole("dialog").querySelectorAll("li")).toHaveLength(5);
+    // Abrir uma tarefa da lista fecha a lista (o detalhe abre por cima).
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Post E" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 
   it("na semana, todos os cartões do dia aparecem", () => {
@@ -127,7 +130,7 @@ describe("CalendarioDeTarefas -- dia cheio e semana", () => {
     fireEvent.click(screen.getByRole("button", { name: "Semana" }));
     expect(document.querySelectorAll("tbody tr")).toHaveLength(1);
     expect(document.querySelector(`td[data-dia="${HOJE}"]`)!.querySelectorAll("li")).toHaveLength(5);
-    expect(screen.queryByRole("button", { name: /mais$/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Mais \d/ })).toBeNull();
   });
 });
 

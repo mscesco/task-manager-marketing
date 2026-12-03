@@ -5,7 +5,7 @@
 // (`onAbrir`) e mudar a data por lá.
 
 import { useEffect, useState, type ReactNode } from "react";
-import { ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight } from "lucide-react";
+import { ArrowRight, Check, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight } from "lucide-react";
 import AnchoredPanel, { useAnchoredPanel } from "@/components/AnchoredPanel";
 import Avatar from "@/components/Avatar";
 import { ComPrevia } from "@/components/PreviaDaTarefa";
@@ -79,6 +79,20 @@ export default function Calendario<T extends ItemDoCalendario>({
   function cartao(item: T, dia?: string) {
     const [primeira, ...outras] = item.pessoas ?? [];
     const umaLinha = modo === "mes" && !celular && !!dia && pesoNoDia(item, dia) === 2;
+    const curtoDe = (d: string) => `${d.slice(8)}/${d.slice(5, 7)}`;
+    const dica = [
+      item.antes ? `${item.antes} › ${item.titulo}` : item.titulo,
+      umaLinha && item.inicio && item.fim ? `de ${curtoDe(item.inicio)} a ${curtoDe(item.fim)}` : null,
+      item.esmaecido ? "encerrada" : null,
+    ]
+      .filter(Boolean)
+      .join(" · ");
+    // Os dois sinais que explicam o cartão diferente: ✓ encerrada, → continua de outro dia.
+    const sinal = item.esmaecido ? (
+      <Check size={11} strokeWidth={3} aria-hidden className="mr-1 inline align-[-1px] text-ink-faint" />
+    ) : umaLinha ? (
+      <ArrowRight size={11} strokeWidth={2.5} aria-hidden className="mr-1 inline align-[-1px] text-ink-faint" />
+    ) : null;
     // O título é texto; o botão cobre o cartão (texto dentro de botão não contorna o avatar).
     const abrir = onAbrir && (
       <button
@@ -95,14 +109,14 @@ export default function Calendario<T extends ItemDoCalendario>({
         draggable={podeArrastar}
         onDragStart={(e) => e.dataTransfer.setData("text/plain", item.id)}
         className={`relative rounded-md border border-l-[3px] border-border px-1.5 text-ink ${
-          umaLinha ? "truncate bg-surface-2 py-0.5 text-[11.5px]" : "bg-surface py-1 text-[12.5px] leading-[1.35] shadow-[0_1px_1px_rgba(16,24,40,0.04)]"
+          umaLinha ? "truncate bg-surface py-0.5 text-[11.5px] text-ink-soft" : "bg-surface py-1 text-[12.5px] leading-[1.35] shadow-[0_1px_1px_rgba(16,24,40,0.04)]"
         } ${item.esmaecido ? "opacity-60" : ""} ${podeArrastar ? "cursor-grab active:cursor-grabbing" : ""}`}
         style={{ borderLeftColor: item.corDoAviso ?? item.cor ?? "var(--border)" }}
-        title={item.antes ? `${item.antes} › ${item.titulo}` : item.titulo}
+        title={dica}
       >
         {umaLinha ? (
           <>
-            {item.cor && <span aria-hidden className="mr-1 inline-block size-1.5 rounded-full align-middle" style={{ background: item.cor }} />}
+            {sinal}
             {item.titulo}
             {abrir}
           </>
@@ -117,7 +131,7 @@ export default function Calendario<T extends ItemDoCalendario>({
                   {outras.length > 0 && <span className="ml-0.5 text-[10.5px] font-normal text-ink-faint">+{outras.length}</span>}
                 </span>
               )}
-              {item.cor && <span aria-hidden className="mr-1 inline-block size-2 rounded-full align-middle" style={{ background: item.cor }} />}
+              {sinal ?? (item.cor && <span aria-hidden className="mr-1 inline-block size-2 rounded-full align-middle" style={{ background: item.cor }} />)}
               {item.titulo}
             </span>
             {abrir}
@@ -289,6 +303,17 @@ export default function Calendario<T extends ItemDoCalendario>({
             </tbody>
           </table>
         )}
+        <p className="muted mb-0 mt-1.5 flex flex-wrap gap-x-4 gap-y-1 text-xs">
+          <span>
+            <ArrowRight size={11} strokeWidth={2.5} aria-hidden className="mr-1 inline align-[-1px]" />
+            continua de outro dia (do início ao prazo)
+          </span>
+          <span>
+            <Check size={11} strokeWidth={3} aria-hidden className="mr-1 inline align-[-1px]" />
+            encerrada
+          </span>
+          <span>borda colorida: perto do prazo ou atrasada</span>
+        </p>
       </div>
       <aside className="w-[220px] shrink-0 max-xl:w-full" aria-label="Sem data">
         {acimaDoSemData}
@@ -310,13 +335,20 @@ function MaisDoDia({ dia, quantos, children }: { dia: string; quantos: number; c
         type="button"
         className="mt-1 cursor-pointer border-none bg-transparent p-0 text-xs font-semibold text-accent hover:underline"
         aria-expanded={aberto}
+        aria-label={`Mais ${quantos} ${quantos === 1 ? "tarefa" : "tarefas"}`}
         onClick={() => setAberto((a) => !a)}
       >
-        +{quantos} mais
+        +{quantos}
       </button>
       {aberto && painel.box && (
         <AnchoredPanel box={painel.box} panelRef={painel.panelRef} role="dialog" aria-label={`Tarefas de ${rotuloDoDia(dia)}`} minWidth={280}>
-          <div className="max-h-[360px] overflow-y-auto rounded-md border border-border bg-surface p-2 shadow-[var(--shadow)]">
+          <div
+            className="max-h-[360px] overflow-y-auto rounded-md border border-border bg-surface p-2 shadow-[var(--shadow)]"
+            // Abrir uma tarefa daqui fecha a lista: o detalhe abre por cima e ela ficaria solta.
+            onClick={(e) => {
+              if ((e.target as HTMLElement).closest("button")) setAberto(false);
+            }}
+          >
             <p className="label m-0 mb-1.5">{rotuloDoDia(dia)}</p>
             {children}
           </div>
