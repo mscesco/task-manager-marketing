@@ -1,11 +1,10 @@
 "use client";
-// Calendário de semanas inteiras: cada item no seu dia (ou em todos os dias do início
-// ao fim), e os sem dia numa lista ao lado. Mês ou semana; no celular, a semana em lista.
+// Calendário de semanas inteiras: cada item no seu dia, e os sem dia numa lista ao lado. Mês ou semana; no celular, a semana em lista.
 // Arrastar para outro dia chama `onSoltar`; a alternativa de teclado é abrir o item
 // (`onAbrir`) e mudar a data por lá.
 
 import { useEffect, useState, type ReactNode } from "react";
-import { ArrowRight, Check, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight } from "lucide-react";
 import AnchoredPanel, { useAnchoredPanel } from "@/components/AnchoredPanel";
 import Avatar from "@/components/Avatar";
 import { ComPrevia } from "@/components/PreviaDaTarefa";
@@ -19,7 +18,7 @@ import {
   rotuloDoDia,
   type JanelaDoCalendario,
 } from "@/lib/baseViews";
-import { LIMITE_POR_DIA, itensPorDia, ordenarDoDia, pesoNoDia, type ItemDoCalendario } from "@/lib/calendario";
+import { LIMITE_POR_DIA, itensPorDia, type ItemDoCalendario } from "@/lib/calendario";
 import { agoraNoWorkspace } from "@/lib/prazo";
 import { useFaixaDeTela } from "@/lib/useFaixaDeTela";
 
@@ -75,24 +74,11 @@ export default function Calendario<T extends ItemDoCalendario>({
     }
   }
 
-  /** `dia` = o cartão está num dia do mês; nos dias em que só passa, vira uma linha. */
-  function cartao(item: T, dia?: string) {
+  function cartao(item: T) {
     const [primeira, ...outras] = item.pessoas ?? [];
-    const umaLinha = modo === "mes" && !celular && !!dia && pesoNoDia(item, dia) === 2;
-    const curtoDe = (d: string) => `${d.slice(8)}/${d.slice(5, 7)}`;
-    const dica = [
-      item.antes ? `${item.antes} › ${item.titulo}` : item.titulo,
-      umaLinha && item.inicio && item.fim ? `de ${curtoDe(item.inicio)} a ${curtoDe(item.fim)}` : null,
-      item.esmaecido ? "encerrada" : null,
-    ]
+    const dica = [item.antes ? `${item.antes} › ${item.titulo}` : item.titulo, item.esmaecido ? "encerrada" : null]
       .filter(Boolean)
       .join(" · ");
-    // Os dois sinais que explicam o cartão diferente: ✓ encerrada, → continua de outro dia.
-    const sinal = item.esmaecido ? (
-      <Check size={11} strokeWidth={3} aria-hidden className="mr-1 inline align-[-1px] text-ink-faint" />
-    ) : umaLinha ? (
-      <ArrowRight size={11} strokeWidth={2.5} aria-hidden className="mr-1 inline align-[-1px] text-ink-faint" />
-    ) : null;
     // O título é texto; o botão cobre o cartão (texto dentro de botão não contorna o avatar).
     const abrir = onAbrir && (
       <button
@@ -108,21 +94,11 @@ export default function Calendario<T extends ItemDoCalendario>({
         {...gatilho}
         draggable={podeArrastar}
         onDragStart={(e) => e.dataTransfer.setData("text/plain", item.id)}
-        className={`relative rounded-md border border-l-[3px] border-border px-1.5 text-ink ${
-          umaLinha ? "truncate bg-surface py-0.5 text-[11.5px] text-ink-soft" : "bg-surface py-1 text-[12.5px] leading-[1.35] shadow-[0_1px_1px_rgba(16,24,40,0.04)]"
-        } ${item.esmaecido ? "opacity-60" : ""} ${podeArrastar ? "cursor-grab active:cursor-grabbing" : ""}`}
+        className={`relative rounded-md border border-l-[3px] border-border bg-surface px-1.5 py-1 text-[12.5px] leading-[1.35] text-ink shadow-[0_1px_1px_rgba(16,24,40,0.04)] ${item.esmaecido ? "opacity-60" : ""} ${podeArrastar ? "cursor-grab active:cursor-grabbing" : ""}`}
         style={{ borderLeftColor: item.corDoAviso ?? item.cor ?? "var(--border)" }}
         title={dica}
       >
-        {umaLinha ? (
-          <>
-            {sinal}
-            {item.titulo}
-            {abrir}
-          </>
-        ) : (
-          <>
-            {item.antes && <span className="block truncate text-[11px] text-ink-faint">{item.antes}</span>}
+        {item.antes && <span className="block truncate text-[11px] text-ink-faint">{item.antes}</span>}
             {/* Duas linhas no mês, quatro na semana; o avatar flutua no canto e o texto contorna. */}
             <span className={`block overflow-hidden break-words font-medium ${modo === "semana" ? "max-h-[5.4em]" : "max-h-[2.7em]"}`}>
               {primeira && (
@@ -131,12 +107,14 @@ export default function Calendario<T extends ItemDoCalendario>({
                   {outras.length > 0 && <span className="ml-0.5 text-[10.5px] font-normal text-ink-faint">+{outras.length}</span>}
                 </span>
               )}
-              {sinal ?? (item.cor && <span aria-hidden className="mr-1 inline-block size-2 rounded-full align-middle" style={{ background: item.cor }} />)}
+              {item.esmaecido ? (
+                <Check size={11} strokeWidth={3} aria-hidden className="mr-1 inline align-[-1px] text-ink-faint" />
+              ) : (
+                item.cor && <span aria-hidden className="mr-1 inline-block size-2 rounded-full align-middle" style={{ background: item.cor }} />
+              )}
               {item.titulo}
             </span>
             {abrir}
-          </>
-        )}
       </li>
     );
     return previa ? (
@@ -149,7 +127,7 @@ export default function Calendario<T extends ItemDoCalendario>({
   }
 
   const celula = (dia: string, doMes: boolean) => {
-    const doDia = ordenarDoDia(porDia.get(dia) ?? [], dia);
+    const doDia = porDia.get(dia) ?? [];
     // Só o mês tem limite: na semana a coluna é alta e rola.
     const cabem = modo === "mes" && !celular ? LIMITE_POR_DIA : doDia.length;
     return (
@@ -166,7 +144,7 @@ export default function Calendario<T extends ItemDoCalendario>({
         >
           {modo === "semana" ? `${DIAS[semanas[0].indexOf(dia)]} ${rotuloDoDia(dia)}` : rotuloDoDia(dia)}
         </span>
-        <ul className="m-0 mt-1 flex list-none flex-col gap-1 p-0">{doDia.slice(0, cabem).map((i) => cartao(i, dia))}</ul>
+        <ul className="m-0 mt-1 flex list-none flex-col gap-1 p-0">{doDia.slice(0, cabem).map((i) => cartao(i))}</ul>
         {doDia.length > cabem && (
           <MaisDoDia dia={dia} quantos={doDia.length - cabem}>
             <ul className="m-0 flex list-none flex-col gap-1 p-0">{doDia.map((i) => cartao(i))}</ul>
@@ -304,10 +282,6 @@ export default function Calendario<T extends ItemDoCalendario>({
           </table>
         )}
         <p className="muted mb-0 mt-1.5 flex flex-wrap gap-x-4 gap-y-1 text-xs">
-          <span>
-            <ArrowRight size={11} strokeWidth={2.5} aria-hidden className="mr-1 inline align-[-1px]" />
-            continua de outro dia (do início ao prazo)
-          </span>
           <span>
             <Check size={11} strokeWidth={3} aria-hidden className="mr-1 inline align-[-1px]" />
             encerrada

@@ -3,7 +3,7 @@
 // Arrastar a barra move as duas datas; puxar uma ponta muda só ela. Clicar (ou
 // Enter) abre a tarefa, que é o caminho pelo teclado. No celular não abre.
 
-import { useEffect, useRef, useState, type PointerEvent as EventoDePonteiro } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent as EventoDePonteiro } from "react";
 import { ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
 import Avatar from "@/components/Avatar";
 import EmptyState from "@/components/EmptyState";
@@ -109,10 +109,26 @@ export default function CronogramaDeTarefas({
   // A largura da área da linha do tempo; 0 até medir.
   const [larguraUtil, setLarguraUtil] = useState(0);
   const area = useRef<HTMLDivElement>(null);
+  // O quadro cabe na altura da tela; só as linhas rolam, o topo da página fica.
+  const quadro = useRef<HTMLDivElement>(null);
+  const [alturaMaxima, setAlturaMaxima] = useState<number | null>(null);
   // Soltar depois de arrastar dispara um clique; ele não deve abrir a tarefa.
   const engolirClique = useRef(false);
 
   useEffect(() => setLarguraDosTitulos(larguraGuardada()), []);
+  useLayoutEffect(() => {
+    const medir = () => {
+      const el = quadro.current;
+      if (!el) return;
+      const topo = el.getBoundingClientRect().top + window.scrollY;
+      // 24 = a margem de baixo da página: sem ela a página ainda rolaria um pouco.
+      setAlturaMaxima(Math.max(320, window.innerHeight - topo - 24));
+    };
+    medir();
+    window.addEventListener("resize", medir);
+    return () => window.removeEventListener("resize", medir);
+    // O painel "Sem data" em cima (tela estreita) muda o topo quando cresce.
+  }, [celular, subtarefas, tarefas.length]);
   useEffect(() => {
     listMembers()
       .then((ms) => setNomes(new Map(ms.map((m) => [m.id, m.name]))))
@@ -276,7 +292,8 @@ export default function CronogramaDeTarefas({
   const nomeDe = (id: string) => nomes.get(id) ?? "";
 
   return (
-    // Abaixo de 1280 px o painel desce: a linha do tempo precisa da largura.
+    // Abaixo de 1280 px o painel vira uma faixa em cima: a linha do tempo fica com a
+    // largura e continua cabendo na altura da tela.
     <div className="flex min-w-0 gap-3 max-xl:flex-col">
       <div className="min-w-0 flex-1">
         <div className="mb-2 flex flex-wrap items-center gap-1">
@@ -339,11 +356,15 @@ export default function CronogramaDeTarefas({
           </div>
         </div>
 
-        <div className="flex overflow-hidden rounded-xl border border-border bg-surface">
+        <div
+          ref={quadro}
+          className="flex overflow-y-auto overflow-x-hidden rounded-xl border border-border bg-surface"
+          style={{ maxHeight: alturaMaxima ?? undefined }}
+        >
           {/* Títulos: fixos, fora da rolagem; a borda direita arrasta a largura. */}
           <div className="relative shrink-0 border-r border-border" style={{ width: larguraDosTitulos }}>
             <div
-              className="flex items-end border-b border-border px-2.5 pb-1.5 text-xs font-semibold text-ink-soft"
+              className="sticky top-0 z-[3] flex items-end border-b border-border bg-surface px-2.5 pb-1.5 text-xs font-semibold text-ink-soft"
               style={{ height: ALTURA_DO_TOPO }}
             >
               Tarefa
@@ -405,8 +426,8 @@ export default function CronogramaDeTarefas({
             />
           </div>
 
-          {/* A linha do tempo rola de lado só quando a tela é estreita demais. */}
-          <div ref={area} className="min-w-0 flex-1 overflow-x-auto">
+          {/* `clip`, não `hidden`: não vira caixa de rolagem, e o cabeçalho continua `sticky`. */}
+          <div ref={area} className="min-w-0 flex-1 overflow-x-clip">
             <div
               className="relative"
               style={{ width: dias * w }}
@@ -431,7 +452,15 @@ export default function CronogramaDeTarefas({
                 ) : null,
               )}
 
-              <div className="relative border-b border-border" style={{ height: ALTURA_DO_TOPO }}>
+              <div className="sticky top-0 z-[3] border-b border-border bg-surface" style={{ height: ALTURA_DO_TOPO }}>
+                {posHoje >= 0 && posHoje < dias && (
+                  <span
+                    className="pointer-events-none absolute z-[2] -translate-x-1/2 rounded-full bg-accent px-1.5 text-[10.5px] font-semibold leading-4 text-white"
+                    style={{ left: posHoje * w + w / 2, bottom: -8 }}
+                  >
+                    Hoje
+                  </span>
+                )}
                 {meses.map(({ d, i }) => (
                   <span
                     key={d}
@@ -462,19 +491,11 @@ export default function CronogramaDeTarefas({
               </div>
 
               {posHoje >= 0 && posHoje < dias && (
-                <>
-                  <span
-                    className="pointer-events-none absolute z-[2] -translate-x-1/2 rounded-full bg-accent px-1.5 text-[10.5px] font-semibold leading-4 text-white"
-                    style={{ left: posHoje * w + w / 2, top: ALTURA_DO_TOPO - 9 }}
-                  >
-                    Hoje
-                  </span>
-                  <div
-                    aria-hidden
-                    className="pointer-events-none absolute bottom-0 z-[1] w-px bg-accent"
-                    style={{ left: posHoje * w + w / 2, top: ALTURA_DO_TOPO }}
-                  />
-                </>
+                <div
+                  aria-hidden
+                  className="pointer-events-none absolute bottom-0 z-[1] w-px bg-accent"
+                  style={{ left: posHoje * w + w / 2, top: ALTURA_DO_TOPO }}
+                />
               )}
 
               {filas.map((f) => {
@@ -594,24 +615,27 @@ export default function CronogramaDeTarefas({
         )}
       </div>
 
-      <aside className="w-[200px] shrink-0 max-xl:w-full" aria-label="Sem data">
+      <aside
+        className="w-[200px] shrink-0 max-xl:order-first max-xl:flex max-xl:w-full max-xl:flex-wrap max-xl:items-center max-xl:gap-2"
+        aria-label="Sem data"
+      >
         <button
           type="button"
-          className="btn mb-3 w-full text-sm"
+          className="btn mb-3 w-full text-sm max-xl:mb-0 max-xl:w-auto"
           aria-pressed={subtarefas !== null}
           disabled={carregando}
           onClick={alternarSubtarefas}
         >
           {carregando ? "Carregando…" : "Mostrar subtarefas"}
         </button>
-        <h3 className="label mb-1">Sem data ({semData.length})</h3>
-        <ul className="m-0 flex list-none flex-col gap-1 p-0">
+        <h3 className="label mb-1 max-xl:mb-0">Sem data ({semData.length})</h3>
+        <ul className="m-0 flex list-none flex-col gap-1 p-0 max-xl:flex-row max-xl:flex-wrap">
           {semData.map(({ task }) => (
             <li
               key={task.id}
               draggable
               onDragStart={(ev) => ev.dataTransfer.setData("text/plain", task.id)}
-              className="truncate rounded-md border border-border bg-surface px-1.5 py-1 text-[12.5px] text-ink"
+              className="truncate rounded-md border border-border bg-surface px-1.5 py-1 text-[12.5px] text-ink max-xl:max-w-[220px]"
               title={task.title}
             >
               <button

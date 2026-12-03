@@ -57,10 +57,11 @@ describe("aplicarArraste", () => {
 });
 
 describe("janelaQueCabe", () => {
-  it("enche a largura e respeita o mínimo", () => {
+  it("enche a largura exatamente e respeita o mínimo", () => {
     expect(janelaQueCabe(1440, "semana")).toEqual({ dias: 40, w: 36 });
-    // Estreita: fica nas 4 semanas e os dias encolhem até o piso (rola de lado).
-    expect(janelaQueCabe(600, "semana")).toEqual({ dias: 28, w: 27 });
+    // Estreita: fica nas 4 semanas e os dias encolhem, sem passar da largura.
+    const estreita = janelaQueCabe(560, "semana");
+    expect([estreita.dias, estreita.dias * estreita.w]).toEqual([28, 560]);
     expect(janelaQueCabe(1200, "mes").dias).toBe(100);
   });
   it("sábado e domingo", () => {

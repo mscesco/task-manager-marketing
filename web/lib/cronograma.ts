@@ -78,12 +78,13 @@ const ALVO: Record<Zoom, number> = { semana: 36, mes: 12 };
 const MINIMO: Record<Zoom, number> = { semana: 28, mes: 84 };
 
 /**
- * Quantos dias a janela mostra e quantos px cada um ocupa, para encher `largura`.
- * Nunca menos que 4 semanas (ou 12, nos meses); tela estreita demais rola de lado.
+ * Quantos dias a janela mostra e quantos px cada um ocupa, para encher `largura`
+ * exatamente (sem rolar de lado). Nunca menos que 4 semanas (ou 12, nos meses):
+ * na tela estreita os dias encolhem.
  */
 export function janelaQueCabe(largura: number, zoom: Zoom): { dias: number; w: number } {
   const dias = Math.max(MINIMO[zoom], Math.floor(largura / ALVO[zoom]));
-  return { dias, w: Math.max(largura / dias, ALVO[zoom] * 0.75) };
+  return { dias, w: largura / dias };
 }
 
 export function fimDeSemana(d: string): boolean {

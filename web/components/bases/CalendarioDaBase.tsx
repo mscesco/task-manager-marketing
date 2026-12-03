@@ -28,7 +28,6 @@ export default function CalendarioDaBase({
       id: l.id,
       linha: l,
       titulo: (titulo && textoDaCelula(titulo, l.values[titulo.id])) || "Sem título",
-      inicio: null,
       fim: typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : null,
     };
   });

@@ -1,6 +1,6 @@
 "use client";
-// A visualização em calendário do quadro: cada tarefa no dia do prazo, ou na faixa
-// do início ao prazo. Arrastar muda o prazo; clicar abre a tarefa.
+// A visualização em calendário do quadro: cada tarefa no dia do prazo.
+// Arrastar muda o prazo; clicar abre a tarefa.
 
 import { useEffect, useState } from "react";
 import Calendario from "@/components/Calendario";
@@ -67,7 +67,6 @@ export default function CalendarioDeTarefas({
       id: t.id,
       task: t,
       titulo: t.title,
-      inicio: t.start_date,
       fim: t.due_date,
       cor: coluna?.color,
       antes: caminho(t),
