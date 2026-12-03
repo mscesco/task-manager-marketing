@@ -104,42 +104,10 @@ describe("destinoEhTerminal", () => {
   });
 });
 
-describe("impedimentoDeExclusao -- a trava da PONTE (quadro padrao)", () => {
-  // A trava le as duas metades: so `is_status_bridge` barraria as colunas base
-  // de todo quadro avulso; so `quadroPadrao` barraria a coluna criada por
-  // gente no Quadro geral. Os casos abaixo sao a tabela verdade.
-  const PONTE = { ...col("c-plan", "Planejado", 1, "IN_PROGRESS"), is_status_bridge: true };
-  const CRIADA = { ...col("c-nova", "Ideias", 9, "IN_PROGRESS"), is_status_bridge: false, is_default_target: false };
-  const TODAS = [...BASE, PONTE, CRIADA];
-
-  it("quadro PADRAO + coluna com ponte -> RECUSA", () => {
-    // Espelha `BoardService._assert_ponte_sobrevive`.
-    const imp = impedimentoDeExclusao(PONTE, TODAS, true);
-    expect(imp).not.toBeNull();
-    expect(imp!.motivo).toContain("origem de um status do sistema");
-  });
-
-  it("quadro AVULSO + coluna com ponte -> LIBERA", () => {
-    // As colunas base de um quadro avulso tambem tem ponte (`board_defaults.py`),
-    // e apaga-las tem de continuar funcionando.
-    expect(impedimentoDeExclusao(PONTE, TODAS, false)).toBeNull();
-    // E o default do parametro e `false`, para que esquecer de passa-lo nunca
-    // vire "sumiu o botao de apagar".
-    expect(impedimentoDeExclusao(PONTE, TODAS)).toBeNull();
-  });
-
-  it("quadro PADRAO + coluna criada por gente -> LIBERA", () => {
-    // Coluna nova nasce sem ponte e nao segura funcao nenhuma.
-    expect(impedimentoDeExclusao(CRIADA, TODAS, true)).toBeNull();
-  });
-
-  it("a ponte vence os outros impedimentos, e nao o contrario", () => {
-    // `Backlog` tambem seria recusado pela semantica, mas "crie outra" nao
-    // resolve aqui: a mensagem tem de ser a da ponte.
-    const backlogPonte = { ...BACKLOG, is_status_bridge: true };
-    const imp = impedimentoDeExclusao(backlogPonte, [...TODAS], true);
-    expect(imp!.motivo).toContain("origem de um status do sistema");
-    expect(imp!.motivo).not.toContain("Crie outra");
+describe("impedimentoDeExclusao -- coluna com ponte", () => {
+  it("pode ser apagada como qualquer outra", () => {
+    const PONTE = { ...col("c-plan", "Planejado", 1, "IN_PROGRESS"), is_status_bridge: true };
+    expect(impedimentoDeExclusao(PONTE, [...BASE, PONTE])).toBeNull();
   });
 });
 

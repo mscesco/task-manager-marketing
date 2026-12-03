@@ -14,7 +14,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { deadlineTone } from "@/lib/status";
 import {
-  colunasPadraoMinhasTarefas,
+  semanticasPadrao,
   deadlineTonePorColuna,
   diasParadoPorColuna,
   type Coluna,
@@ -131,23 +131,9 @@ describe("deadlineTone — paridade caso a caso", () => {
 
 // ---------------------------------------------------------------------------
 
-describe("o filtro padrão de /minhas-tarefas", () => {
-  it("esconde só Concluído, como o padrão por status escondia", () => {
-    // Compara CONJUNTOS de `id` de coluna.
-    const esperado = PADRAO.filter((p) => p.status !== "COMPLETED").map(
-      (p) => p.coluna.id
-    );
-    const obtido = colunasPadraoMinhasTarefas(PADRAO.map((p) => p.coluna));
-
-    expect(obtido.sort()).toEqual(esperado.sort());
-  });
-
-  it("Cancelado CONTINUA aparecendo", () => {
-    // `CANCELLED` também é terminal, mas esconder as duas é decisão de
-    // produto, não refatoração.
-    const ligadas = colunasPadraoMinhasTarefas(PADRAO.map((p) => p.coluna));
-    expect(ligadas).toContain("col-cancel");
-    expect(ligadas).not.toContain("col-done");
+describe("o filtro padrão das telas que juntam quadros", () => {
+  it("esconde só Feito; Cancelado continua aparecendo", () => {
+    expect([...semanticasPadrao()].sort()).toEqual(["CANCELLED", "IN_PROGRESS", "OPEN"]);
   });
 });
 

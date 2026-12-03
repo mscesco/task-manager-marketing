@@ -48,8 +48,10 @@ e cada time raiz define os status dos seus projetos.
    Ele continua sendo devolvido e aceito; na escrita, cai na coluna (ou no
    status de projeto) correspondente. A API ganha filtro por coluna e por
    significado. O n8n e quem já tem chave (Spec 065) não quebram.
-7. **O Quadro geral de um time raiz novo nasce com as 8 colunas de hoje.**
-   Os quadros que já existem não mudam.
+7. **Nada muda na criação dos quadros:** o primeiro time raiz (o do
+   workspace) nasce com 8 colunas e os seguintes nascem com 4, como já
+   acontece. Corrigida em 03/12: a pergunta original dizia, errado, que todo
+   time raiz novo nascia com 8.
 
 ### Os 5 status de projeto iniciais
 

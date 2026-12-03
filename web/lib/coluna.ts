@@ -23,10 +23,7 @@ export interface Coluna {
   semantic: ColumnSemantic;
   notify_deadline: boolean;
   is_default_target: boolean;
-  /**
-   * Esta coluna e ponte de algum status. Sozinho nao significa "nao pode ser
-   * apagada": quem decide isso e `impedimentoDeExclusao`.
-   */
+  /** Esta coluna e ponte de algum status (o `status` derivado da API sai dela). */
   is_status_bridge: boolean;
 }
 
@@ -38,6 +35,17 @@ const SEMANTICAS_TERMINAIS: ReadonlySet<ColumnSemantic> = new Set<ColumnSemantic
   "DONE",
   "CANCELLED",
 ]);
+
+/**
+ * Os quatro significados como a tela os nomeia, na ordem do fluxo. É o filtro
+ * das telas que juntam tarefas de vários quadros, onde as colunas não batem.
+ */
+export const SEMANTICAS: readonly { key: ColumnSemantic; label: string; color: string }[] = [
+  { key: "OPEN", label: "A fazer", color: "var(--status-backlog-dot)" },
+  { key: "IN_PROGRESS", label: "Fazendo", color: "var(--status-progress-dot)" },
+  { key: "DONE", label: "Feito", color: "var(--teal)" },
+  { key: "CANCELLED", label: "Cancelado", color: "var(--status-cancel-dot)" },
+];
 
 /** A semântica é terminal? (Para quando ainda não há `Coluna`, como no formulário de criar.) */
 export function semanticaTerminal(semantic: ColumnSemantic): boolean {
@@ -118,9 +126,9 @@ export function diasParadoPorColuna(
   return dias;
 }
 
-/** Ids das colunas ligadas quando `/minhas-tarefas` abre: todas menos as concluidas (Cancelado aparece). */
-export function colunasPadraoMinhasTarefas(colunas: readonly Coluna[]): string[] {
-  return colunas.filter((c) => c.semantic !== "DONE").map((c) => c.id);
+/** O filtro padrão das telas que juntam quadros: tudo menos o que foi feito. */
+export function semanticasPadrao(): Set<ColumnSemantic> {
+  return new Set(SEMANTICAS.map((s) => s.key).filter((k) => k !== "DONE"));
 }
 
 /**

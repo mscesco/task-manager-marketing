@@ -329,8 +329,6 @@ export interface LinhaDeEdicao {
 export function linhasDeEdicao(
   rascunho: Rascunho,
   colunas: readonly Coluna[],
-  /** O quadro editado e o padrao do time (repassado a `impedimentoDeExclusao`). */
-  quadroPadrao = false,
 ): LinhaDeEdicao[] {
   const porId = new Map(colunas.map((c) => [c.id, c]));
   const novasPorRef = new Map(rascunho.novas.map((n) => [n.ref, n]));
@@ -383,7 +381,7 @@ export function linhasDeEdicao(
       impedimento:
         apagada || base === undefined
           ? null
-          : (impedimentoDeExclusao(base, sobrantes, quadroPadrao)?.motivo ??
+          : (impedimentoDeExclusao(base, sobrantes)?.motivo ??
             null),
     };
   });

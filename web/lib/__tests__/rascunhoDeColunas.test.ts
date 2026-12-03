@@ -414,32 +414,6 @@ describe("colunasParaDesenhar", () => {
   });
 });
 
-describe("linhasDeEdicao no QUADRO PADRAO", () => {
-  // O `quadroPadrao` atravessa `linhasDeEdicao` até `impedimentoDeExclusao`.
-  // Fixar `false` na chamada de dentro deixaria `edicaoDeColunas.test.ts`
-  // verde, porque lá a função é chamada direto.
-  const PONTE = { ...col("c5", "Planejado", "IN_PROGRESS"), is_status_bridge: true };
-  const COM_PONTE = [...QUADRO, PONTE];
-
-  it("⚠️ coluna com ponte fica sem × no geral, e COM × no avulso", () => {
-    const r = rascunhoInicial(COM_PONTE);
-    const noGeral = linhasDeEdicao(r, COM_PONTE, true).find((l) => l.ref === "c5");
-    const noAvulso = linhasDeEdicao(r, COM_PONTE, false).find((l) => l.ref === "c5");
-    expect(noGeral!.impedimento).toContain("origem de um status do sistema");
-    expect(noAvulso!.impedimento).toBeNull();
-  });
-
-  it("⚠️ a coluna CRIADA no rascunho continua apagável no geral", () => {
-    // Coluna nova nasce sem ponte (`criar_coluna` crava `legacy_status=None`),
-    // e é isso que torna a trava estreita útil em vez de simbólica: dá para
-    // criar e desistir dentro da mesma edição, no Quadro geral.
-    const r = comColunaNova(rascunhoInicial(COM_PONTE), "Ideias", "IN_PROGRESS");
-    const nova = linhasDeEdicao(r, COM_PONTE, true).find((l) => l.ref === "tmp:1");
-    expect(nova!.nova).toBe(true);
-    expect(nova!.impedimento).toBeNull();
-  });
-});
-
 describe("nomeRepetidoNoRascunho", () => {
   // ⚠️ ESPELHA `BoardService._assert_nomes_do_lote`. Existe para a pessoa não
   // perder a edição inteira num 422: no lote, a recusa derruba tudo.
@@ -531,9 +505,8 @@ describe("comAlvo -- trocar o alvo da semântica", () => {
 
   it("⚠️ clicar de novo na mesma é no-op, e NUNCA desmarca", () => {
     // ⚠️ NÃO EXISTE DESMARCAR, e a ausência é a trava. `OPEN` e `DONE` são as
-    // semânticas em que o SISTEMA escreve sozinho: sem alvo,
-    // `_assert_ponte_sobrevive` passa a recusar toda criação de tarefa naquele
-    // quadro -- dias depois, para outra pessoa. Trocar é trocar.
+    // semânticas em que o SISTEMA escreve sozinho: sem alvo, a criação de
+    // tarefa naquele quadro passa a falhar -- dias depois, para outra pessoa. Trocar é trocar.
     const r = comAlvo(comAlvo(rascunhoInicial(QUADRO), "c1"), "c1");
     expect(r.alvos).toEqual(["c1"]);
   });

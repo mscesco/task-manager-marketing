@@ -693,11 +693,7 @@ export default function Board({
   // (desenham colunas de outro quadro).
   const quadroEditavel =
     boardId ?? (!subteamId && !projectId ? (quadro?.id ?? null) : null);
-  // Necessário para a trava das colunas ponte (`impedimentoDeExclusao`).
-  const quadroPadrao = quadro?.is_default ?? false;
-  const linhasEdicao = rascunho
-    ? linhasDeEdicao(rascunho, colunas, quadroPadrao)
-    : [];
+  const linhasEdicao = rascunho ? linhasDeEdicao(rascunho, colunas) : [];
 
   function abrirEdicao() {
     setRascunho(rascunhoInicial(colunas));

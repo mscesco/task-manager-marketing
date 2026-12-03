@@ -28,7 +28,9 @@ import {
 } from "@/lib/status";
 import {
   colunaEquivalente,
-  colunasPadraoMinhasTarefas,
+  SEMANTICAS,
+  semanticasPadrao,
+  type ColumnSemantic,
   deadlineTonePorColuna,
   rotuloDeColuna,
   type Coluna,
@@ -108,8 +110,8 @@ function Minhas() {
 
   // Filtros (client-side, sobre a lista ja carregada). Comecam "tudo visivel".
   const [relFiltro, setRelFiltro] = useState<string>("todas");
-  // Nasce `null` e é preenchido quando as colunas chegam; a tela espera por elas.
-  const [colunasOn, setColunasOn] = useState<Set<string> | null>(null);
+  // Filtro da lista pelo significado da coluna de origem: as colunas de cada quadro não batem.
+  const [semanticasOn, setSemanticasOn] = useState<Set<ColumnSemantic>>(semanticasPadrao);
   // `column_id -> origem` em todos os quadros alcançáveis; `colunas` é só o que a tela desenha.
   const [indice, setIndice] = useState<Map<string, OrigemDaColuna> | null>(null);
   // Arquivadas escondidas por padrao (paridade com o quadro). Sessao-only.
@@ -209,7 +211,6 @@ function Minhas() {
         if (!vivo) return;
         setColunas(cs);
         setIndice(ix);
-        setColunasOn(new Set(colunasPadraoMinhasTarefas(cs)));
       })
       .catch((e: ApiError) => setErro(e.message));
     listMembers()
@@ -443,24 +444,24 @@ function Minhas() {
   }
 
   // --- filtros ---
-  function toggleStatus(key: string) {
-    setColunasOn((prev) => {
-      const next = new Set(prev ?? []);
+  function toggleStatus(key: ColumnSemantic) {
+    setSemanticasOn((prev) => {
+      const next = new Set(prev);
       if (next.has(key)) next.delete(key);
       else next.add(key);
       return next;
     });
   }
   function todosStatus() {
-    setColunasOn(new Set((colunas ?? []).map((c) => c.id)));
+    setSemanticasOn(new Set(SEMANTICAS.map((s) => s.key)));
   }
   function limparStatus() {
-    setColunasOn(new Set());
+    setSemanticasOn(new Set());
   }
   function limparTudo() {
     setRelFiltro("todas");
     // Volta ao padrão da tela (concluídas escondidas), não a "tudo ligado".
-    setColunasOn(new Set(colunasPadraoMinhasTarefas(colunas ?? [])));
+    setSemanticasOn(semanticasPadrao());
   }
 
   // Arquivadas escondidas por padrão, filtradas no cliente. `itemsBase` alimenta as duas vistas;
@@ -499,16 +500,15 @@ function Minhas() {
   // Aplica relacao + coluna sobre a lista carregada.
   const filtrados = useMemo(() => {
     return itemsBase.filter((t) => {
-      // Filtra pela coluna da tela, não pelo `column_id` cru; sem coluna da tela, passa.
-      const daTela = posicaoDaTarefa.get(t.id)?.colunaDaTela;
-      const okStatus =
-        colunasOn === null || daTela === undefined || colunasOn.has(daTela.id);
+      // Sem origem conhecida (quadro fora do alcance), passa.
+      const origem = posicaoDaTarefa.get(t.id)?.origem.coluna;
+      const okStatus = origem === undefined || semanticasOn.has(origem.semantic);
       const okRel = relFiltro === "todas" || t.relations.includes(relFiltro);
       const okBusca =
         buscaNorm === "" || normalizarBusca(t.title).includes(buscaNorm);
       return okStatus && okRel && okBusca;
     });
-  }, [itemsBase, colunasOn, relFiltro, buscaNorm, posicaoDaTarefa]);
+  }, [itemsBase, semanticasOn, relFiltro, buscaNorm, posicaoDaTarefa]);
 
   // Agrupa a lista filtrada por data de entrega (string "YYYY-MM-DD" já ordena);
   // sem prazo por último.
@@ -572,7 +572,7 @@ function Minhas() {
       : filhosFocado;
 
   const visiveis = vista === "quadro" ? porRelacao.length : filtrados.length;
-  const todosLigados = (colunasOn?.size ?? 0) === colunas.length;
+  const todosLigados = semanticasOn.size === SEMANTICAS.length;
   // Coluna real da tarefa, pelo índice (o `colunaPorId` só tem as colunas do quadro geral).
   const colunaPorId = new Map(colunas.map((c) => [c.id, c]));
   const colunaDe = (t: MyTaskItem): Coluna | undefined =>
@@ -707,7 +707,7 @@ function Minhas() {
     );
   }
 
-  // Barra de filtros: seletor de relacao + chips de status (liga/desliga).
+  // Barra de filtros: seletor de relacao + chips de significado (liga/desliga).
   function barraFiltros() {
     // Definido UMA vez e posicionado em dois lugares conforme a vista --
     // duplicar o JSX seria duas fontes de verdade pro mesmo controle.
@@ -847,14 +847,13 @@ function Minhas() {
             <span style={{ width: 1, height: 22, background: "var(--border)", flexShrink: 0 }} />
 
         <div style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center" }}>
-          {/* `?? []`: o `tsc` perde o narrowing dentro de `barraFiltros()`; `!` esconderia o guard sumir. */}
-          {(colunas ?? []).map((s) => {
-            const on = colunasOn?.has(s.id) ?? false;
+          {SEMANTICAS.map((s) => {
+            const on = semanticasOn.has(s.key);
             return (
               <button
-                key={s.id}
+                key={s.key}
                 type="button"
-                onClick={() => toggleStatus(s.id)}
+                onClick={() => toggleStatus(s.key)}
                 aria-pressed={on}
                 className="tappable"
                 style={{
@@ -873,7 +872,7 @@ function Minhas() {
                     opacity: on ? 1 : 0.45,
                   }}
                 />
-                {s.name}
+                {s.label}
               </button>
             );
           })}
@@ -896,13 +895,13 @@ function Minhas() {
           <button
             type="button"
             onClick={limparStatus}
-            disabled={(colunasOn?.size ?? 0) === 0}
+            disabled={semanticasOn.size === 0}
             className="tappable"
             style={{
               padding: "5px 8px", borderRadius: "var(--radius)", border: "none",
               background: "transparent",
-              color: (colunasOn?.size ?? 0) === 0 ? "var(--text-faint)" : "var(--accent)",
-              fontSize: 12, fontWeight: 600, cursor: (colunasOn?.size ?? 0) === 0 ? "default" : "pointer",
+              color: semanticasOn.size === 0 ? "var(--text-faint)" : "var(--accent)",
+              fontSize: 12, fontWeight: 600, cursor: semanticasOn.size === 0 ? "default" : "pointer",
             }}
           >
             Limpar
