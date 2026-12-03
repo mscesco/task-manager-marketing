@@ -61,6 +61,15 @@ do tempo deixa um vazio à direita.
   repete a tarefa em cada responsável dela; "Sem responsável"/"Sem projeto" vão por
   último. Grupos recolhidos ficam guardados por tela.
 
+## Ajustes na implementação
+
+- A semana vai de domingo a sábado, como o mês já ia (a P3 dizia segunda a domingo).
+- No dia do mês, o que vence vem primeiro, depois o que começa; quem só passa pelo
+  dia vira cartão de uma linha. Sem isso, as tarefas longas ocupavam os 3 lugares
+  de todos os dias e escondiam os prazos.
+- Abaixo de 1280 px o "Sem data" do calendário desce, como no cronograma.
+- Nos meses do cronograma, sem sombra de fim de semana (viraria listras finas).
+
 ## Fatias (um commit cada, um PR só saindo de `main`)
 
 - **A — calendário:** cartão (P1), limite por dia e "+N mais" (P2), visão de
