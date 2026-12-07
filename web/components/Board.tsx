@@ -1096,7 +1096,6 @@ export default function Board({
             {temFiltro ? `${raizes.length} de ${visiveis.length}` : raizes.length} tarefas
           </span>
         </div>
-        <TrocaDeVista vistas={VISTAS_DO_QUADRO} valor={vista} onChange={setVista} />
         <div className="relative">
           <Search
             size={15}
@@ -1115,6 +1114,8 @@ export default function Board({
             }}
           />
         </div>
+        {/* Logo depois da busca, antes do Filtros. */}
+        <TrocaDeVista vistas={VISTAS_DO_QUADRO} valor={vista} onChange={setVista} />
         {/* Ordenar e "mostrar arquivadas" moram no painel, mas não contam no selo do funil:
             não estreitam o quadro (`contaFiltrosAtivos`). */}
         {/* ---- Painel de filtros ---- */}
@@ -1450,6 +1451,8 @@ export default function Board({
           colunas={colunas}
           onAbrir={abrirDetalhe}
           onAtualizada={aoUpsert}
+          nomesDosProjetos={projectNames}
+          chave={projectId ? `projeto:${projectId}` : boardId ? `quadro:${boardId}` : subteamId ? `subtime:${subteamId}` : `geral:${rootTeamId ?? ""}`}
         />
       ) : vista === "calendario" ? (
         <CalendarioDeTarefas
@@ -1457,6 +1460,7 @@ export default function Board({
           colunas={colunas}
           onAbrir={abrirDetalhe}
           onAtualizada={aoUpsert}
+          nomesDosProjetos={projectNames}
         />
       ) : vista === "lista" ? (
         <ListaDeTarefas

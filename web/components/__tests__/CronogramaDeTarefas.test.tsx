@@ -4,7 +4,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import CronogramaDeTarefas from "@/components/CronogramaDeTarefas";
 import type { Task } from "@/lib/api";
 import type { Coluna } from "@/lib/coluna";
-import { somarDias } from "@/lib/baseViews";
+import { inicioDaSemana, somarDias } from "@/lib/baseViews";
 import { dataParaTela } from "@/lib/baseTable";
 import { agoraNoWorkspace } from "@/lib/prazo";
 
@@ -85,10 +85,44 @@ describe("CronogramaDeTarefas", () => {
     expect(api.updateTask).not.toHaveBeenCalled();
   });
 
+  it("rolar de lado anda a janela dia a dia; rolar para baixo não", () => {
+    const { container } = montar([]);
+    const inicial = somarDias(inicioDaSemana(HOJE), -7);
+    const area = container.querySelector(".overflow-x-clip")!;
+    expect(screen.getByText(new RegExp(`^${dataParaTela(inicial)} –`))).toBeTruthy();
+    // ~36 px por dia: 108 px de lado = 3 dias.
+    fireEvent.wheel(area, { deltaX: 108, deltaY: 0 });
+    expect(screen.getByText(new RegExp(`^${dataParaTela(somarDias(inicial, 3))} –`))).toBeTruthy();
+    fireEvent.wheel(area, { deltaX: 0, deltaY: 300 });
+    expect(screen.getByText(new RegExp(`^${dataParaTela(somarDias(inicial, 3))} –`))).toBeTruthy();
+    // Firefox com roda de mouse manda linhas (deltaMode 1), ~3 por passo: um passo ≈ 1 dia.
+    fireEvent.wheel(area, { deltaY: 3, deltaMode: 1, shiftKey: true });
+    expect(screen.getByText(new RegExp(`^${dataParaTela(somarDias(inicial, 4))} –`))).toBeTruthy();
+  });
+
   it("no celular pede uma tela maior", () => {
     faixa = "celular";
     montar([task({ id: "1", title: "Campanha", due_date: HOJE })]);
     expect(screen.getByText("Abra no computador")).toBeTruthy();
     expect(screen.queryByRole("button", { name: /^Campanha/ })).toBeNull();
+  });
+});
+
+describe("CronogramaDeTarefas -- agrupar", () => {
+  it("agrupar por coluna mostra a faixa do grupo, que recolhe e é lembrada", () => {
+    const t = task({ id: "1", title: "Campanha", due_date: HOJE });
+    const { unmount } = render(
+      <CronogramaDeTarefas tarefas={[t]} colunas={[COL]} onAbrir={vi.fn()} onAtualizada={vi.fn()} chave="x" />,
+    );
+    fireEvent.change(screen.getByLabelText("Agrupar por"), { target: { value: "coluna" } });
+    const grupo = screen.getByRole("button", { name: /A fazer/ });
+    expect(grupo.getAttribute("aria-expanded")).toBe("true");
+    fireEvent.click(grupo);
+    expect(screen.queryByRole("button", { name: /^Campanha, / })).toBeNull();
+    unmount();
+    render(<CronogramaDeTarefas tarefas={[t]} colunas={[COL]} onAbrir={vi.fn()} onAtualizada={vi.fn()} chave="x" />);
+    expect((screen.getByLabelText("Agrupar por") as HTMLSelectElement).value).toBe("coluna");
+    expect(screen.getByRole("button", { name: /A fazer/ }).getAttribute("aria-expanded")).toBe("false");
+    localStorage.clear();
   });
 });

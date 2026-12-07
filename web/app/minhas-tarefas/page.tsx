@@ -20,6 +20,7 @@ import { agoraNoWorkspace } from "@/lib/prazo";
 import TaskModal from "@/components/TaskModal";
 import TaskDetail from "@/components/TaskDetail";
 import TaskCard from "@/components/TaskCard";
+import MenuDeEscolha, { MenuDeVarias } from "@/components/MenuDeEscolha";
 import TrocaDeVista from "@/components/TrocaDeVista";
 import CalendarioDeTarefas from "@/components/CalendarioDeTarefas";
 import CronogramaDeTarefas from "@/components/CronogramaDeTarefas";
@@ -33,9 +34,6 @@ import {
 } from "@/lib/status";
 import {
   colunaEquivalente,
-  SEMANTICAS,
-  semanticasPadrao,
-  type ColumnSemantic,
   deadlineTonePorColuna,
   rotuloDeColuna,
   type Coluna,
@@ -74,14 +72,26 @@ const RELATION_LABEL: Record<string, string> = {
   watcher: "Sigo",
 };
 
-// Opcoes do seletor de relacao. "todas" = sem filtro de relacao.
-const RELACOES = [
-  { key: "todas", label: "Todas" },
-  { key: "creator", label: "Que criei" },
-  { key: "assignee", label: "Designadas a mim" },
-  // "Todas" também inclui as tarefas que a pessoa segue.
-  { key: "watcher", label: "Que sigo" },
-] as const;
+// O "Mostrar": quais relações com a tarefa entram (várias). Padrão: designadas e seguidas.
+type Relacao = "assignee" | "creator" | "watcher";
+const RELACOES: { valor: Relacao; rotulo: string; curto: string }[] = [
+  { valor: "assignee", rotulo: "Designadas a mim", curto: "Responsável" },
+  { valor: "creator", rotulo: "Que criei", curto: "Criei" },
+  { valor: "watcher", rotulo: "Que sigo", curto: "Sigo" },
+];
+const RELACOES_PADRAO: ReadonlySet<Relacao> = new Set<Relacao>(["assignee", "watcher"]);
+const CHAVE_DAS_RELACOES = "tm_minhas_relacoes";
+
+function relacoesGuardadas(): Set<Relacao> | null {
+  try {
+    const lista: unknown = JSON.parse(localStorage.getItem(CHAVE_DAS_RELACOES) ?? "null");
+    if (!Array.isArray(lista)) return null;
+    const validas = lista.filter((x): x is Relacao => RELACOES.some((r) => r.valor === x));
+    return validas.length > 0 ? new Set(validas) : null;
+  } catch {
+    return null;
+  }
+}
 
 
 // Rotulo legivel do cabecalho de grupo (ex.: "Sexta-feira, 22 de agosto").
@@ -97,6 +107,27 @@ export default function MinhasTarefasPage() {
       <Minhas />
     </AppShell>
   );
+}
+
+const CHAVE_DAS_OCULTAS = "tm_minhas_colunas_ocultas";
+
+function ocultasGuardadas(): Set<string> | null {
+  try {
+    const bruto = localStorage.getItem(CHAVE_DAS_OCULTAS);
+    const lista: unknown = bruto ? JSON.parse(bruto) : null;
+    return Array.isArray(lista) ? new Set(lista.filter((x): x is string => typeof x === "string")) : null;
+  } catch {
+    return null;
+  }
+}
+
+function guardarOcultas(ocultas: Set<string> | null) {
+  try {
+    if (ocultas === null) localStorage.removeItem(CHAVE_DAS_OCULTAS);
+    else localStorage.setItem(CHAVE_DAS_OCULTAS, JSON.stringify([...ocultas]));
+  } catch {
+    // Navegador sem armazenamento (aba anônima cheia): o filtro só não fica guardado.
+  }
 }
 
 function Minhas() {
@@ -116,9 +147,11 @@ function Minhas() {
   const [colunas, setColunas] = useState<Coluna[] | null>(null);
 
   // Filtros (client-side, sobre a lista ja carregada). Comecam "tudo visivel".
-  const [relFiltro, setRelFiltro] = useState<string>("todas");
-  // Filtro da lista pelo significado da coluna de origem: as colunas de cada quadro não batem.
-  const [semanticasOn, setSemanticasOn] = useState<Set<ColumnSemantic>>(semanticasPadrao);
+  const [relacoes, setRelacoes] = useState<ReadonlySet<Relacao>>(RELACOES_PADRAO);
+  // Filtro da lista pelas colunas, pelo NOME (minúsculo): quadros diferentes com
+  // "Backlog" viram uma pílula só. Guarda as escondidas, para coluna nova aparecer.
+  // `null` = nada guardado: vale o padrão (as concluídas escondidas).
+  const [colunasOcultas, setColunasOcultas] = useState<Set<string> | null>(null);
   // `column_id -> origem` em todos os quadros alcançáveis; `colunas` é só o que a tela desenha.
   const [indice, setIndice] = useState<Map<string, OrigemDaColuna> | null>(null);
   // Arquivadas escondidas por padrao (paridade com o quadro). Sessao-only.
@@ -451,24 +484,45 @@ function Minhas() {
   }
 
   // --- filtros ---
-  function toggleStatus(key: ColumnSemantic) {
-    setSemanticasOn((prev) => {
-      const next = new Set(prev);
-      if (next.has(key)) next.delete(key);
-      else next.add(key);
-      return next;
-    });
+  // Lido depois de montar: no servidor não há `localStorage`.
+  useEffect(() => {
+    setColunasOcultas(ocultasGuardadas());
+    setRelacoes(relacoesGuardadas() ?? RELACOES_PADRAO);
+  }, []);
+  function mudarRelacoes(proximas: Set<Relacao>) {
+    setRelacoes(proximas);
+    try {
+      localStorage.setItem(CHAVE_DAS_RELACOES, JSON.stringify([...proximas]));
+    } catch {
+      // Sem armazenamento: a escolha só não fica guardada.
+    }
+  }
+  function mudarOcultas(proximas: Set<string>) {
+    setColunasOcultas(proximas);
+    guardarOcultas(proximas);
+  }
+  function toggleStatus(nome: string) {
+    const next = new Set(ocultas);
+    if (next.has(nome)) next.delete(nome);
+    else next.add(nome);
+    mudarOcultas(next);
   }
   function todosStatus() {
-    setSemanticasOn(new Set(SEMANTICAS.map((s) => s.key)));
+    mudarOcultas(new Set());
   }
   function limparStatus() {
-    setSemanticasOn(new Set());
+    mudarOcultas(new Set(colunasDaLista.map((c) => c.chave)));
   }
   function limparTudo() {
-    setRelFiltro("todas");
+    setRelacoes(RELACOES_PADRAO);
+    try {
+      localStorage.removeItem(CHAVE_DAS_RELACOES);
+    } catch {
+      // idem
+    }
     // Volta ao padrão da tela (concluídas escondidas), não a "tudo ligado".
-    setSemanticasOn(semanticasPadrao());
+    setColunasOcultas(null);
+    guardarOcultas(null);
   }
 
   // Arquivadas escondidas por padrão, filtradas no cliente. `itemsBase` alimenta as duas vistas;
@@ -504,18 +558,44 @@ function Minhas() {
     [items, mostrarArquivadas]
   );
 
+  // As pílulas: as colunas do quadro geral do time, na ordem dele (todas, mesmo sem
+  // tarefa minha), e depois as de outros quadros onde tenho tarefa. Uma por nome.
+  const colunasDaLista = useMemo(() => {
+    type Pilula = { chave: string; nome: string; cor: string; concluida: boolean };
+    const pilula = (c: Coluna): Pilula => ({
+      chave: c.name.trim().toLowerCase(), nome: c.name, cor: c.color, concluida: c.semantic === "DONE",
+    });
+    const porNome = new Map<string, Pilula>();
+    for (const c of [...(colunas ?? [])].sort((a, b) => a.position - b.position)) {
+      const p = pilula(c);
+      if (!porNome.has(p.chave)) porNome.set(p.chave, p);
+    }
+    const deOutros = new Map<string, Pilula>();
+    for (const t of itemsBase) {
+      const c = posicaoDaTarefa.get(t.id)?.origem.coluna;
+      if (!c) continue;
+      const p = pilula(c);
+      if (!porNome.has(p.chave) && !deOutros.has(p.chave)) deOutros.set(p.chave, p);
+    }
+    return [...porNome.values(), ...[...deOutros.values()].sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"))];
+  }, [colunas, itemsBase, posicaoDaTarefa]);
+  const ocultas = useMemo(
+    () => colunasOcultas ?? new Set(colunasDaLista.filter((c) => c.concluida).map((c) => c.chave)),
+    [colunasOcultas, colunasDaLista],
+  );
+
   // Aplica relacao + coluna sobre a lista carregada.
   const filtrados = useMemo(() => {
     return itemsBase.filter((t) => {
       // Sem origem conhecida (quadro fora do alcance), passa.
       const origem = posicaoDaTarefa.get(t.id)?.origem.coluna;
-      const okStatus = origem === undefined || semanticasOn.has(origem.semantic);
-      const okRel = relFiltro === "todas" || t.relations.includes(relFiltro);
+      const okStatus = origem === undefined || !ocultas.has(origem.name.trim().toLowerCase());
+      const okRel = t.relations.some((r) => relacoes.has(r as Relacao));
       const okBusca =
         buscaNorm === "" || normalizarBusca(t.title).includes(buscaNorm);
       return okStatus && okRel && okBusca;
     });
-  }, [itemsBase, semanticasOn, relFiltro, buscaNorm, posicaoDaTarefa]);
+  }, [itemsBase, ocultas, relacoes, buscaNorm, posicaoDaTarefa]);
 
   // Agrupa a lista filtrada por data de entrega (string "YYYY-MM-DD" já ordena);
   // sem prazo por último.
@@ -544,10 +624,10 @@ function Minhas() {
   const porRelacao = useMemo(() => {
     return itemsBase.filter(
       (t) =>
-        (relFiltro === "todas" || t.relations.includes(relFiltro)) &&
+        t.relations.some((r) => relacoes.has(r as Relacao)) &&
         (buscaNorm === "" || normalizarBusca(t.title).includes(buscaNorm))
     );
-  }, [itemsBase, relFiltro, buscaNorm]);
+  }, [itemsBase, relacoes, buscaNorm]);
 
   // Agrupa por coluna; `foraDaColuna` conta o que não coube em nenhuma.
   const { porColuna, foraDaColuna } = useMemo(() => {
@@ -579,7 +659,14 @@ function Minhas() {
       : filhosFocado;
 
   const visiveis = vista === "kanban" ? porRelacao.length : filtrados.length;
-  const todosLigados = semanticasOn.size === SEMANTICAS.length;
+  const todosLigados = colunasDaLista.every((c) => !ocultas.has(c.chave));
+  const nenhumLigado = colunasDaLista.every((c) => ocultas.has(c.chave));
+  // Tarefas de vários quadros: o nome leva o quadro ("Audiovisual · A fazer"), senão
+  // o "Agrupar por coluna" e a prévia mostram duas "A fazer" sem dizer de onde.
+  const colunasComQuadro = [...(indice?.values() ?? [])].map((o) => ({
+    ...o.coluna,
+    name: rotuloDeColuna(o) ?? o.coluna.name,
+  }));
   // Coluna real da tarefa, pelo índice (o `colunaPorId` só tem as colunas do quadro geral).
   const colunaPorId = new Map(colunas.map((c) => [c.id, c]));
   const colunaDe = (t: MyTaskItem): Coluna | undefined =>
@@ -743,22 +830,21 @@ function Minhas() {
           marginBottom: 18,
         }}
       >
-        <label style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
-          <span className="muted" style={{ fontSize: 12 }}>Mostrar</span>
-          <select
-            value={relFiltro}
-            onChange={(e) => setRelFiltro(e.target.value)}
-            style={{
-              fontSize: 13, padding: "6px 28px 6px 10px",
-              borderRadius: "var(--radius)", border: "1px solid var(--border)",
-              background: "var(--surface)", color: "var(--text)", cursor: "pointer",
-            }}
-          >
-            {RELACOES.map((r) => (
-              <option key={r.key} value={r.key}>{r.label}</option>
-            ))}
-          </select>
-        </label>
+        <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+          <span className="muted" aria-hidden style={{ fontSize: 12 }}>Mostrar</span>
+          <MenuDeVarias
+            nome="Mostrar"
+            compacto
+            opcoes={RELACOES}
+            valores={relacoes}
+            onChange={mudarRelacoes}
+            resumo={
+              relacoes.size === RELACOES.length
+                ? "Todas"
+                : RELACOES.filter((r) => relacoes.has(r.valor)).map((r) => r.curto).join(", ")
+            }
+          />
+        </span>
 
         {/* Busca. */}
         <input
@@ -771,6 +857,8 @@ function Minhas() {
             color: "var(--text)", minWidth: 170,
           }}
         />
+        {/* Logo depois da busca, como no quadro. */}
+        <TrocaDeVista vistas={VISTAS_DE_MINHAS_TAREFAS} valor={vista} onChange={setVista} compacto />
 
         {/* Ordenação só no modo quadro, fora dos filtros: não esconde tarefa. */}
         {vista === "kanban" && (
@@ -792,55 +880,38 @@ function Minhas() {
 
         {/* Um seletor de time por visão: a lista tem "Todos" e vai na URL; o quadro exige um time. */}
         {timesDisponiveis.length > 1 && (
-          <select
-            className="input"
-            aria-label={
-              vista === "lista"
-                ? "Time das minhas tarefas"
-                : "Time do quadro"
-            }
-            style={{ width: "auto", padding: "5px 10px", fontSize: 12 }}
-            value={
-              vista === "lista"
-                ? (timeDaLista ?? ALL_TEAMS)
-                : (timeDoQuadro ?? "")
-            }
-            onChange={(e) => {
+          // O mesmo menu do botão de visualização ao lado (o <select> abria a lista do sistema).
+          <MenuDeEscolha
+            nome={vista === "lista" ? "Time das minhas tarefas" : "Time do quadro"}
+            compacto
+            valor={vista === "lista" ? (timeDaLista ?? ALL_TEAMS) : (timeDoQuadro ?? "")}
+            opcoes={[
+              ...(vista === "lista" ? [{ valor: ALL_TEAMS, rotulo: "Todos os times" }] : []),
+              ...timesDisponiveis.map((t) => ({ valor: t.id, rotulo: t.name })),
+            ]}
+            onChange={(v) => {
               if (vista === "kanban") {
-                setTimeDoQuadro(e.target.value || null);
+                setTimeDoQuadro(v || null);
                 return;
               }
               // Recarga total, como toda navegação do app (ver `AppShell`).
-              window.location.href = withTeam(
-                "/minhas-tarefas",
-                search ?? "",
-                e.target.value,
-              );
+              window.location.href = withTeam("/minhas-tarefas", search ?? "", v);
             }}
-          >
-            {vista === "lista" && <option value={ALL_TEAMS}>Todos os times</option>}
-            {timesDisponiveis.map((t) => (
-              <option key={t.id} value={t.id}>
-                {t.name}
-              </option>
-            ))}
-          </select>
+          />
         )}
-
-        <TrocaDeVista vistas={VISTAS_DE_MINHAS_TAREFAS} valor={vista} onChange={setVista} />
 
         {vista === "lista" && (
           <>
             <span style={{ width: 1, height: 22, background: "var(--border)", flexShrink: 0 }} />
 
         <div style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center" }}>
-          {SEMANTICAS.map((s) => {
-            const on = semanticasOn.has(s.key);
+          {colunasDaLista.map((s) => {
+            const on = !ocultas.has(s.chave);
             return (
               <button
-                key={s.key}
+                key={s.chave}
                 type="button"
-                onClick={() => toggleStatus(s.key)}
+                onClick={() => toggleStatus(s.chave)}
                 aria-pressed={on}
                 className="tappable"
                 style={{
@@ -855,11 +926,11 @@ function Minhas() {
                 <span
                   style={{
                     width: 8, height: 8, borderRadius: 999, flexShrink: 0,
-                    background: on ? s.color : "var(--text-faint)",
+                    background: on ? s.cor : "var(--text-faint)",
                     opacity: on ? 1 : 0.45,
                   }}
                 />
-                {s.label}
+                {s.nome}
               </button>
             );
           })}
@@ -882,13 +953,13 @@ function Minhas() {
           <button
             type="button"
             onClick={limparStatus}
-            disabled={semanticasOn.size === 0}
+            disabled={nenhumLigado}
             className="tappable"
             style={{
               padding: "5px 8px", borderRadius: "var(--radius)", border: "none",
               background: "transparent",
-              color: semanticasOn.size === 0 ? "var(--text-faint)" : "var(--accent)",
-              fontSize: 12, fontWeight: 600, cursor: semanticasOn.size === 0 ? "default" : "pointer",
+              color: nenhumLigado ? "var(--text-faint)" : "var(--accent)",
+              fontSize: 12, fontWeight: 600, cursor: nenhumLigado ? "default" : "pointer",
             }}
           >
             Limpar
@@ -945,7 +1016,8 @@ function Minhas() {
           />
         </div>
       ) : (
-        <div className={vista === "kanban" ? "" : "max-w-[1100px]"}>
+        // Só a lista tem largura de leitura; calendário e cronograma usam a tela toda.
+        <div className={vista === "lista" ? "max-w-[1100px]" : ""}>
           {barraFiltros()}
 
           {vista === "lista" ? (
@@ -995,16 +1067,19 @@ function Minhas() {
           ) : vista === "cronograma" ? (
             <CronogramaDeTarefas
               tarefas={porRelacao}
-              colunas={[...(indice?.values() ?? [])].map((o) => o.coluna)}
+              colunas={colunasComQuadro}
               onAbrir={abrirDetalhe}
               onAtualizada={aoUpsert}
+              nomesDosProjetos={projectNames}
+              chave="minhas-tarefas"
             />
           ) : vista === "calendario" ? (
             <CalendarioDeTarefas
               tarefas={porRelacao}
-              colunas={[...(indice?.values() ?? [])].map((o) => o.coluna)}
+              colunas={colunasComQuadro}
               onAbrir={abrirDetalhe}
               onAtualizada={aoUpsert}
+              nomesDosProjetos={projectNames}
             />
           ) : porRelacao.length === 0 ? (
             <div className="muted" style={{ padding: "20px 2px", fontSize: 14 }}>

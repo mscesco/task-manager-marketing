@@ -1,37 +1,36 @@
 "use client";
-// Botões de trocar a visualização da tela (Kanban, Lista, Calendário, Cronograma).
+// Troca da visualização da tela (Kanban, Lista, Calendário, Cronograma).
 
+import { CalendarDays, ChartGantt, Columns3, List, type LucideIcon } from "lucide-react";
+
+import MenuDeEscolha from "@/components/MenuDeEscolha";
 import { ROTULO_DA_VISTA, type Vista } from "@/lib/vista";
+
+const ICONE: Record<Vista, LucideIcon> = {
+  kanban: Columns3,
+  lista: List,
+  calendario: CalendarDays,
+  cronograma: ChartGantt,
+};
 
 export default function TrocaDeVista({
   vistas,
   valor,
   onChange,
+  compacto = false,
 }: {
   vistas: readonly Vista[];
   valor: Vista;
   onChange: (v: Vista) => void;
+  compacto?: boolean;
 }) {
   return (
-    <div role="group" aria-label="Visualização" style={{ display: "inline-flex", gap: 4 }}>
-      {vistas.map((v) => (
-        <button
-          key={v}
-          type="button"
-          onClick={() => onChange(v)}
-          aria-pressed={valor === v}
-          className="tappable"
-          style={{
-            padding: "5px 12px", borderRadius: 999, fontSize: 12,
-            fontWeight: 600, cursor: "pointer", lineHeight: 1,
-            border: "1px solid var(--border)",
-            background: valor === v ? "var(--accent-soft)" : "var(--surface-2)",
-            color: valor === v ? "var(--accent)" : "var(--text-faint)",
-          }}
-        >
-          {ROTULO_DA_VISTA[v]}
-        </button>
-      ))}
-    </div>
+    <MenuDeEscolha
+      nome="Visualização"
+      opcoes={vistas.map((v) => ({ valor: v, rotulo: ROTULO_DA_VISTA[v], Icone: ICONE[v] }))}
+      valor={valor}
+      onChange={onChange}
+      compacto={compacto}
+    />
   );
 }

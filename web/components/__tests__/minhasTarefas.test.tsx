@@ -238,6 +238,8 @@ function montarApi(
 
 beforeEach(() => {
   vi.clearAllMocks();
+  // O filtro das colunas fica guardado no navegador: cada teste começa sem nada.
+  localStorage.clear();
 });
 
 afterEach(() => {
@@ -301,38 +303,86 @@ describe("minhas-tarefas -- fiacao da tela", () => {
   });
 
   // ------------------------------------------------------------------ 1c
-  it("os chips de filtro sao os quatro significados, nao as colunas", async () => {
-    // As colunas de cada quadro nao batem; o significado vale em todos.
-    montarApi([item({ id: "t1", title: "Uma tarefa" })]);
-
-    render(<MinhasTarefasPage />);
-    await waitFor(() => {
-      expect(screen.getByText("Uma tarefa")).toBeTruthy();
-    });
-
-    for (const nome of ["A fazer", "Fazendo", "Feito", "Cancelado"]) {
-      expect(screen.getByRole("button", { name: nome })).toBeTruthy();
-    }
-    expect(screen.queryByRole("button", { name: "Em Andamento" })).toBeNull();
-  });
-
-  it("desligar Fazendo esconde a tarefa em andamento e deixa a cancelada", async () => {
-    montarApi([
-      item({ id: "t1", title: "Em andamento", status: "IN_PROGRESS", column_id: "col-progress" }),
-      item({ id: "t3", title: "Cancelada", status: "CANCELLED", column_id: "col-cancel" }),
-    ]);
+  it("⚠️ os chips sao as colunas do quadro, na ordem dele, mesmo sem tarefa minha nelas", async () => {
+    // Só uma tarefa, em andamento: Concluído e Cancelado aparecem mesmo assim.
+    montarApi([item({ id: "t1", title: "Em andamento", status: "IN_PROGRESS", column_id: "col-progress" })]);
 
     render(<MinhasTarefasPage />);
     await waitFor(() => {
       expect(screen.getByText("Em andamento")).toBeTruthy();
     });
 
-    fireEvent.click(screen.getByRole("button", { name: "Fazendo" }));
+    const pilulas = screen
+      .getAllByRole("button")
+      .filter((b) => b.hasAttribute("aria-pressed"))
+      .map((b) => b.textContent?.trim());
+    expect(pilulas).toEqual(["Em Andamento", "Concluído", "Cancelado"]);
+    // A concluída começa desligada; os significados antigos não são mais pílula.
+    expect(screen.getByRole("button", { name: "Concluído" }).getAttribute("aria-pressed")).toBe("false");
+    expect(screen.queryByRole("button", { name: "Fazendo" })).toBeNull();
+  });
+
+  it("⚠️ desligar uma coluna esconde as tarefas dela, e a escolha volta ao reabrir a tela", async () => {
+    const tarefas = [
+      item({ id: "t1", title: "Em andamento", status: "IN_PROGRESS", column_id: "col-progress" }),
+      item({ id: "t3", title: "Cancelada", status: "CANCELLED", column_id: "col-cancel" }),
+    ];
+    montarApi(tarefas);
+
+    render(<MinhasTarefasPage />);
+    await waitFor(() => {
+      expect(screen.getByText("Em andamento")).toBeTruthy();
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "Em Andamento" }));
 
     await waitFor(() => {
       expect(screen.queryByText("Em andamento")).toBeNull();
     });
     expect(screen.getByText("Cancelada")).toBeTruthy();
+
+    // Sair e voltar: o filtro continua, sem filtrar de novo.
+    cleanup();
+    montarApi(tarefas);
+    render(<MinhasTarefasPage />);
+    await waitFor(() => {
+      expect(screen.getByText("Cancelada")).toBeTruthy();
+    });
+    expect(screen.queryByText("Em andamento")).toBeNull();
+    expect(screen.getByRole("button", { name: "Em Andamento" }).getAttribute("aria-pressed")).toBe("false");
+  });
+
+  it("⚠️ Mostrar: abre com designadas e seguidas, marca várias e guarda a escolha", async () => {
+    const tarefas = [
+      item({ id: "t1", title: "Sou responsavel", relations: ["assignee"] }),
+      item({ id: "t2", title: "Que eu criei", relations: ["creator"] }),
+      item({ id: "t3", title: "Que eu sigo", relations: ["watcher"] }),
+    ];
+    montarApi(tarefas);
+    render(<MinhasTarefasPage />);
+    await waitFor(() => {
+      expect(screen.getByText("Sou responsavel")).toBeTruthy();
+    });
+    expect(screen.getByText("Que eu sigo")).toBeTruthy();
+    expect(screen.queryByText("Que eu criei")).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "Mostrar: Responsável, Sigo" }));
+    fireEvent.click(screen.getByRole("menuitemcheckbox", { name: "Que criei" }));
+    fireEvent.click(screen.getByRole("menuitemcheckbox", { name: "Designadas a mim" }));
+    await waitFor(() => {
+      expect(screen.getByText("Que eu criei")).toBeTruthy();
+    });
+    expect(screen.queryByText("Sou responsavel")).toBeNull();
+
+    // Sair e voltar: a escolha continua.
+    cleanup();
+    montarApi(tarefas);
+    render(<MinhasTarefasPage />);
+    await waitFor(() => {
+      expect(screen.getByText("Que eu criei")).toBeTruthy();
+    });
+    expect(screen.queryByText("Sou responsavel")).toBeNull();
+    expect(screen.getByRole("button", { name: "Mostrar: Criei, Sigo" })).toBeTruthy();
   });
 
   // ------------------------------------------------------------------ 2
@@ -413,8 +463,8 @@ describe("minhas-tarefas -- fiacao da tela", () => {
 describe("minhas-tarefas -- o kanban le colunas da API", () => {
   async function abrirQuadro() {
     render(<MinhasTarefasPage />);
-    await screen.findByRole("button", { name: "Kanban" });
-    fireEvent.click(screen.getByRole("button", { name: "Kanban" }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Visualização:/ }));
+    fireEvent.click(screen.getByRole("menuitemradio", { name: "Kanban" }));
   }
 
   it("as colunas do kanban tem o NOME que veio da API", async () => {
@@ -520,8 +570,8 @@ describe("minhas-tarefas -- tarefa de outro quadro", () => {
     montarApi([tarefaAvulsa()]);
 
     render(<MinhasTarefasPage />);
-    await screen.findByRole("button", { name: "Kanban" });
-    fireEvent.click(screen.getByRole("button", { name: "Kanban" }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Visualização:/ }));
+    fireEvent.click(screen.getByRole("menuitemradio", { name: "Kanban" }));
 
     expect(await screen.findByText("Tarefa do Campanhas")).toBeTruthy();
     expect(screen.queryByText(/coluna que não é deste quadro/i)).toBeNull();
@@ -536,8 +586,8 @@ describe("minhas-tarefas -- tarefa de outro quadro", () => {
     ]);
 
     render(<MinhasTarefasPage />);
-    await screen.findByRole("button", { name: "Kanban" });
-    fireEvent.click(screen.getByRole("button", { name: "Kanban" }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Visualização:/ }));
+    fireEvent.click(screen.getByRole("menuitemradio", { name: "Kanban" }));
     await screen.findByText("Tarefa do geral");
 
     // A de outro quadro tem tag; o cabecalho "Em Andamento" continua UNICO.
@@ -580,7 +630,7 @@ describe("Minhas tarefas -- vazia, a barra continua", () => {
     render(<MinhasTarefasPage />);
     // O toggle mora na mesma barra que o seletor de time: se ele está aqui, a
     // barra sobreviveu ao vazio.
-    expect(await screen.findByRole("button", { name: "Kanban" })).toBeTruthy();
+    expect(await screen.findByRole("button", { name: /^Visualização:/ })).toBeTruthy();
   });
 
   it("e o vazio diz de QUAL time, em vez de \"você está em dia\"", async () => {

@@ -85,6 +85,19 @@ describe("ListaDeTarefas", () => {
     expect(props.onAbrir).toHaveBeenCalledWith(t);
   });
 
+  it("⚠️ clicar em qualquer lugar da linha abre a tarefa, uma vez; a seta das subtarefas não", () => {
+    const t = task({ id: "1", title: "Post", project_id: "p1", subtask_total: 1 });
+    vi.mocked(api.listarFilhas).mockResolvedValue([]);
+    render(<ListaDeTarefas {...props} tarefas={[t]} />);
+    fireEvent.click(screen.getByText("Vestibular"));
+    expect(props.onAbrir).toHaveBeenCalledTimes(1);
+    expect(props.onAbrir).toHaveBeenCalledWith(t);
+    fireEvent.click(screen.getByRole("button", { name: "Post" }));
+    expect(props.onAbrir).toHaveBeenCalledTimes(2);
+    fireEvent.click(screen.getByRole("button", { name: "Abrir as subtarefas de Post" }));
+    expect(props.onAbrir).toHaveBeenCalledTimes(2);
+  });
+
   it("abre as subtarefas pedindo as filhas da tarefa", async () => {
     vi.mocked(api.listarFilhas).mockResolvedValue([
       task({ id: "f1", title: "Arte do post", parent_task_id: "1", depth: 1 }),
