@@ -16,6 +16,7 @@ from sqlalchemy import (
     Boolean,
     CheckConstraint,
     DateTime,
+    ForeignKey,
     ForeignKeyConstraint,
     Index,
     Integer,
@@ -245,6 +246,12 @@ class SolicitationForm(
     )
     is_published: Mapped[bool] = mapped_column(
         Boolean, nullable=False, server_default=text("false"), default=False
+    )
+    #: O "Criar tarefa" da triagem usa este modelo; apagar o modelo solta o formulario.
+    task_template_id: Mapped[uuid.UUID | None] = mapped_column(
+        PG_UUID(as_uuid=True),
+        ForeignKey("task_template.id", ondelete="SET NULL"),
+        nullable=True,
     )
 
     # Cabecalho: cada coluna guarda o rotulo do campo; NULL = nao pergunta.

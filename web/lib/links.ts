@@ -20,7 +20,7 @@ function novaChave(): string {
   return `l${contador}`;
 }
 
-export function rascunhoDe(links: readonly LinkItem[]): RascunhoLink[] {
+export function rascunhoDe(links: readonly Pick<LinkItem, "title" | "url">[]): RascunhoLink[] {
   return links.map((l) => ({ chave: novaChave(), title: l.title, url: l.url }));
 }
 

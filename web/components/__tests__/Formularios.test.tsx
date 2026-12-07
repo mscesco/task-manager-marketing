@@ -80,6 +80,7 @@ function formulario(over: Partial<Formulario> = {}): Formulario {
     phone_label: "Telefone",
     department_label: "Área / Departamento",
     polo_label: "Polo",
+    task_template_id: null,
     ...over,
   };
 }
