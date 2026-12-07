@@ -580,6 +580,12 @@ function Minhas() {
 
   const visiveis = vista === "kanban" ? porRelacao.length : filtrados.length;
   const todosLigados = semanticasOn.size === SEMANTICAS.length;
+  // Tarefas de vários quadros: o nome leva o quadro ("Audiovisual · A fazer"), senão
+  // o "Agrupar por coluna" e a prévia mostram duas "A fazer" sem dizer de onde.
+  const colunasComQuadro = [...(indice?.values() ?? [])].map((o) => ({
+    ...o.coluna,
+    name: rotuloDeColuna(o) ?? o.coluna.name,
+  }));
   // Coluna real da tarefa, pelo índice (o `colunaPorId` só tem as colunas do quadro geral).
   const colunaPorId = new Map(colunas.map((c) => [c.id, c]));
   const colunaDe = (t: MyTaskItem): Coluna | undefined =>
@@ -996,7 +1002,7 @@ function Minhas() {
           ) : vista === "cronograma" ? (
             <CronogramaDeTarefas
               tarefas={porRelacao}
-              colunas={[...(indice?.values() ?? [])].map((o) => o.coluna)}
+              colunas={colunasComQuadro}
               onAbrir={abrirDetalhe}
               onAtualizada={aoUpsert}
               nomesDosProjetos={projectNames}
@@ -1005,7 +1011,7 @@ function Minhas() {
           ) : vista === "calendario" ? (
             <CalendarioDeTarefas
               tarefas={porRelacao}
-              colunas={[...(indice?.values() ?? [])].map((o) => o.coluna)}
+              colunas={colunasComQuadro}
               onAbrir={abrirDetalhe}
               onAtualizada={aoUpsert}
               nomesDosProjetos={projectNames}
