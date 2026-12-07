@@ -4,6 +4,7 @@
 import { useEffect, useMemo, useState } from "react";
 
 import AppShell from "@/components/AppShell";
+import CaixaDeDialogo from "@/components/CaixaDeDialogo";
 import EditorDeModelo from "@/components/EditorDeModelo";
 import EmptyState from "@/components/EmptyState";
 import Loading from "@/components/Loading";
@@ -42,6 +43,8 @@ function Modelos() {
   const [erro, setErro] = useState<string | null>(null);
   const [busca, setBusca] = useState("");
   const [editando, setEditando] = useState<TaskTemplate | "novo" | null>(null);
+  const [aApagar, setAApagar] = useState<TaskTemplate | null>(null);
+  const [apagando, setApagando] = useState(false);
 
   const raiz = timeAtivo ? rootTeamOf(timeAtivo, times) : null;
   const doTime = times.find((t) => t.id === raiz);
@@ -65,17 +68,16 @@ function Modelos() {
   }, [itens, busca]);
 
   async function apagar(m: TaskTemplate) {
-    const ok = window.confirm(
-      `Apagar o modelo “${m.name}”?\n\nAs tarefas já criadas com ele não mudam. ` +
-        "Um formulário que usava este modelo volta a criar tarefa simples.",
-    );
-    if (!ok) return;
     setErro(null);
+    setApagando(true);
     try {
       await deleteTaskTemplate(m.id);
       setItens((prev) => (prev ?? []).filter((x) => x.id !== m.id));
     } catch (e) {
       setErro((e as ApiError).message || "Não consegui apagar o modelo.");
+    } finally {
+      setApagando(false);
+      setAApagar(null);
     }
   }
 
@@ -160,7 +162,7 @@ function Modelos() {
                     <button type="button" className="btn btn-ghost text-sm" onClick={() => setEditando(m)}>
                       Editar
                     </button>
-                    <button type="button" className="btn btn-ghost text-sm" onClick={() => apagar(m)}>
+                    <button type="button" className="btn btn-ghost text-sm" onClick={() => setAApagar(m)}>
                       Apagar
                     </button>
                   </span>
@@ -174,6 +176,22 @@ function Modelos() {
             </p>
           )}
         </>
+      )}
+      {aApagar && (
+        <CaixaDeDialogo ariaLabel="Apagar modelo" largura={440} onEsc={apagando ? undefined : () => setAApagar(null)}>
+          <h2 className="mb-2 mt-0 text-lg">Apagar o modelo “{aApagar.name}”?</h2>
+          <p className="muted m-0 text-sm">
+            As tarefas já criadas com ele não mudam. Um formulário que usava este modelo volta a criar tarefa simples.
+          </p>
+          <div className="mt-5 flex justify-end gap-2">
+            <button type="button" className="btn btn-ghost" disabled={apagando} onClick={() => setAApagar(null)}>
+              Cancelar
+            </button>
+            <button type="button" className="btn btn-danger" disabled={apagando} onClick={() => apagar(aApagar)}>
+              {apagando ? "Apagando…" : "Apagar modelo"}
+            </button>
+          </div>
+        </CaixaDeDialogo>
       )}
     </div>
   );
