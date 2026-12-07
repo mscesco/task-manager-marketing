@@ -176,10 +176,17 @@ export function revisados(no: NoRevisado): NoRevisado[] {
   return no.incluir ? [no, ...no.children.flatMap(revisados)] : [];
 }
 
-export function problemaDaRevisao(raiz: NoRevisado): string | null {
+/** Espelha o servidor: cada data fica a até 365 dias da mais cedo (contando o dia de partida). */
+export const MAX_DIAS = 365;
+
+export function problemaDaRevisao(raiz: NoRevisado, base: string): string | null {
   for (const no of revisados(raiz)) {
     if (!no.title.trim()) return "Toda tarefa precisa de título.";
     if (no.start && no.due && no.start > no.due) return `Em “${no.title.trim()}”, o início vem depois do prazo.`;
+  }
+  const datas = [base, ...revisados(raiz).flatMap((n) => [n.start, n.due]).filter((d): d is string => !!d)].sort();
+  if (diasEntre(datas[0], datas[datas.length - 1]) > MAX_DIAS) {
+    return `As datas ficam a no máximo ${MAX_DIAS} dias umas das outras; confira as que você mudou.`;
   }
   return null;
 }

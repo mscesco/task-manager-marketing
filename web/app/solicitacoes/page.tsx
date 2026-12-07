@@ -1147,6 +1147,7 @@ function SecaoDemanda({
             solicitacaoId={item.id}
             titulo={`[${cat.titulo}] ${item.summary}`}
             templateId={modeloDoForm}
+            timeId={envio.form_team_id ?? null}
             onFechar={() => {
               setRevisandoModelo(false);
               void onMudou();

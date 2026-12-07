@@ -92,7 +92,10 @@ describe("revisão no modal", () => {
   it("problema: título vazio ou início depois do prazo, só nas incluídas", () => {
     const r = revisaoDe(modelo, "2026-12-10", null);
     const torta = { ...r, children: [{ ...r.children[0], start: "2026-12-20" }] };
-    expect(problemaDaRevisao(torta)).toBe("Em “Arte”, o início vem depois do prazo.");
-    expect(problemaDaRevisao({ ...torta, children: [{ ...torta.children[0], incluir: false }] })).toBeNull();
+    expect(problemaDaRevisao(torta, "2026-12-10")).toBe("Em “Arte”, o início vem depois do prazo.");
+    expect(problemaDaRevisao({ ...torta, children: [{ ...torta.children[0], incluir: false }] }, "2026-12-10")).toBeNull();
+    // Data levada para longe: o servidor recusaria (dias de 0 a 365 contados da mais cedo).
+    const longe = { ...torta, children: [{ ...torta.children[0], incluir: false }], due: "2027-12-20" };
+    expect(problemaDaRevisao(longe, "2026-12-10")).toMatch(/no máximo 365 dias/);
   });
 });

@@ -12,6 +12,7 @@ import {
   criarTarefaDaSolicitacao,
   getTaskTemplate,
   listMembers,
+  listMembersDoTime,
   type ApiError,
   type Member,
 } from "@/lib/api";
@@ -22,6 +23,7 @@ export default function CriarTarefaDoModelo({
   solicitacaoId,
   titulo,
   templateId,
+  timeId,
   onCriada,
   onFechar,
 }: {
@@ -29,41 +31,55 @@ export default function CriarTarefaDoModelo({
   /** O título que a tarefa vai ter (o do pedido). */
   titulo: string;
   templateId: string;
+  /** O time onde a tarefa nasce: a revisão só traz e oferece quem o enxerga. */
+  timeId: string | null;
   onCriada: (taskId: string) => void;
   onFechar: () => void;
 }) {
   const [raiz, setRaiz] = useState<NoRevisado | null>(null);
   const [timeRaiz, setTimeRaiz] = useState<string | null>(null);
+  // Quem enxerga o time da tarefa; `null` = sem time conhecido (fica a regra da raiz).
+  const [alcancam, setAlcancam] = useState<Set<string> | null>(null);
   const [base, setBase] = useState(() => agoraNoWorkspace().data);
   const [membros, setMembros] = useState<Member[]>([]);
   const [erro, setErro] = useState<string | null>(null);
   const [criando, setCriando] = useState(false);
 
   useEffect(() => {
-    getTaskTemplate(templateId)
-      .then((m) => {
+    // Falhar a busca do alcance não trava a revisão: o servidor continua sendo a trava.
+    const alcance = timeId
+      ? listMembersDoTime(timeId).then((ms) => new Set(ms.map((m) => m.id)), () => null)
+      : Promise.resolve(null);
+    Promise.all([getTaskTemplate(templateId), alcance])
+      .then(([m, quem]) => {
         setTimeRaiz(m.team_id);
-        setRaiz(revisaoDe(m.tree, agoraNoWorkspace().data, null));
+        setAlcancam(quem);
+        // Padrão que não enxerga o time some calado (D5), como na Nova tarefa.
+        setRaiz(revisaoDe(m.tree, agoraNoWorkspace().data, quem));
       })
       .catch((e: ApiError) => setErro(e.message || "Não consegui abrir o modelo."));
     listMembers()
       .then((ms) => setMembros(ms.filter((m) => m.is_active)))
       .catch(() => setMembros([]));
-  }, [templateId]);
+  }, [templateId, timeId]);
 
   const nomes = useMemo(() => new Map(membros.map((m) => [m.id, { name: m.name }])), [membros]);
-  // Quem não está no time raiz do modelo nem é oferecido; o servidor é a trava.
+  // Quem não enxerga o time da tarefa nem é oferecido; o servidor é a trava.
   const fora = useMemo(
     () =>
       new Set(
-        membros.filter((m) => m.org_role !== "ADMIN" && !m.root_team_ids?.includes(timeRaiz ?? "")).map((m) => m.id),
+        membros
+          .filter((m) =>
+            alcancam ? !alcancam.has(m.id) : m.org_role !== "ADMIN" && !m.root_team_ids?.includes(timeRaiz ?? ""),
+          )
+          .map((m) => m.id),
       ),
-    [membros, timeRaiz],
+    [membros, timeRaiz, alcancam],
   );
 
   async function criar() {
     if (!raiz) return;
-    const problema = problemaDaRevisao({ ...raiz, title: titulo });
+    const problema = problemaDaRevisao({ ...raiz, title: titulo }, base);
     if (problema) return setErro(problema);
     setCriando(true);
     setErro(null);

@@ -2563,6 +2563,8 @@ export type Batch = {
   form_title?: string | null;
   /** Com modelo, "Criar tarefa" abre a árvore para revisar. */
   form_task_template_id?: string | null;
+  /** O time do formulário (o da tarefa), só quando há modelo. */
+  form_team_id?: string | null;
   items: BatchItem[];
 };
 

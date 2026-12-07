@@ -395,21 +395,26 @@ class SolicitationService:
 
     async def modelos_dos_formularios(
         self, itens: list[Solicitation]
-    ) -> dict[uuid.UUID, uuid.UUID]:
-        """O modelo de tarefa de cada formulario desta pagina (so os que tem)."""
+    ) -> dict[uuid.UUID, tuple[uuid.UUID, uuid.UUID]]:
+        """`form_id -> (modelo, time do formulario)` desta pagina, so os que tem modelo.
+
+        O time e o de destino da tarefa: a revisao so oferece quem o enxerga.
+        """
         ids = {i.form_id for i in itens}
         if not ids:
             return {}
         linhas = (
             await self.session.execute(
-                select(SolicitationForm.id, SolicitationForm.task_template_id).where(
+                select(
+                    SolicitationForm.id, SolicitationForm.task_template_id, SolicitationForm.team_id
+                ).where(
                     SolicitationForm.id.in_(ids),
                     SolicitationForm.workspace_id == require_tenant().workspace_id,
                     SolicitationForm.task_template_id.is_not(None),
                 )
             )
         ).all()
-        return {fid: modelo for fid, modelo in linhas}
+        return {fid: (modelo, time) for fid, modelo, time in linhas}
 
     async def titulos_das_tarefas(
         self, itens: list[Solicitation]

@@ -448,7 +448,7 @@ export default function TaskModal({
     setPuladasSub(new Set());
   }, [duplicarDe?.id, open]);
 
-  const motivoFinal = revisao ? problemaDaRevisao(revisao) : (motivoBloqueio ?? travaDasSubtarefas);
+  const motivoFinal = revisao ? problemaDaRevisao(revisao, diaDePartida) : (motivoBloqueio ?? travaDasSubtarefas);
   const podeSalvarTudo = motivoFinal === null;
 
   // Antes do `if (!open)`: hook não pode vir depois de return condicional.
@@ -477,7 +477,7 @@ export default function TaskModal({
 
   // `e` é opcional: o atalho Ctrl/Cmd+Enter chama sem evento.
   async function salvarDoModelo(r: NoRevisado) {
-    const problema = problemaDaRevisao(r);
+    const problema = problemaDaRevisao(r, diaDePartida);
     if (problema) return setErro(problema);
     if (!timeAlvo) return setErro("Não sei em que time criar a tarefa. Recarregue a página.");
     setSaving(true);

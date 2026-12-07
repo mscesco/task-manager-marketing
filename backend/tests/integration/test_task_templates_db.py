@@ -334,4 +334,7 @@ async def test_queue_says_which_template_the_form_uses(db) -> None:
     async with cliente(db, w["ctx"]) as c:
         r = await c.get("/api/v1/solicitacoes", params={"status": "APPROVED"})
     assert r.status_code == 200, r.text
-    assert [b["form_task_template_id"] for b in r.json()["items"]] == [modelo]
+    envio = r.json()["items"][0]
+    assert envio["form_task_template_id"] == modelo
+    # O time da tarefa (o do formulario, aqui um subtime): a revisao so oferece quem o ve.
+    assert envio["form_team_id"] == str(w["sub"])

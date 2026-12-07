@@ -144,6 +144,8 @@ class BatchResponse(BaseModel):
     form_title: str | None = None
     #: O "Criar tarefa" deste envio usa este modelo (revisado na triagem).
     form_task_template_id: uuid.UUID | None = None
+    #: O time do formulario (o da tarefa), so quando ha modelo: a revisao oferece quem o enxerga.
+    form_team_id: uuid.UUID | None = None
     items: list[BatchItemResponse]
 
 

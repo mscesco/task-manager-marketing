@@ -7,7 +7,7 @@ import { agoraNoWorkspace } from "@/lib/prazo";
 
 vi.mock("@/lib/api", async (importOriginal) => {
   const real = await importOriginal<typeof import("@/lib/api")>();
-  return { ...real, getTaskTemplate: vi.fn(), listMembers: vi.fn(async () => []), criarTarefaDaSolicitacao: vi.fn() };
+  return { ...real, getTaskTemplate: vi.fn(), listMembers: vi.fn(async () => []), listMembersDoTime: vi.fn(), criarTarefaDaSolicitacao: vi.fn() };
 });
 const api = await import("@/lib/api");
 
@@ -33,7 +33,7 @@ describe("CriarTarefaDoModelo", () => {
     vi.mocked(api.criarTarefaDaSolicitacao).mockResolvedValue({ task_id: "t1", task_title: "x" });
     const onCriada = vi.fn();
     render(
-      <CriarTarefaDoModelo solicitacaoId="s1" titulo="[Arte] Banner" templateId="m1" onCriada={onCriada} onFechar={vi.fn()} />,
+      <CriarTarefaDoModelo solicitacaoId="s1" titulo="[Arte] Banner" templateId="m1" timeId={null} onCriada={onCriada} onFechar={vi.fn()} />,
     );
     const titulo = (await screen.findByLabelText("Título")) as HTMLInputElement;
     expect(titulo.value).toBe("[Arte] Banner");
@@ -47,5 +47,26 @@ describe("CriarTarefaDoModelo", () => {
       base_date: agoraNoWorkspace().data,
       tree: { ...MODELO.tree, children: [MODELO.tree.children[0]] },
     });
+  });
+
+  it("⚠️ responsável padrão que não enxerga o time do formulário sai calado", async () => {
+    // Formulário de subtime: o servidor recusaria a árvore com quem não vê o time.
+    const comPessoas: TaskTemplate = {
+      ...MODELO,
+      tree: { ...MODELO.tree, children: [{ ...MODELO.tree.children[0], assignee_ids: ["dentro", "fora"] }] },
+    };
+    vi.mocked(api.getTaskTemplate).mockResolvedValue(comPessoas);
+    vi.mocked(api.listMembersDoTime).mockResolvedValue([{ id: "dentro", name: "Ana" } as never]);
+    vi.mocked(api.criarTarefaDaSolicitacao).mockResolvedValue({ task_id: "t1", task_title: "x" });
+    const onCriada = vi.fn();
+    render(
+      <CriarTarefaDoModelo solicitacaoId="s1" titulo="[Arte] Banner" templateId="m1" timeId="sub" onCriada={onCriada} onFechar={vi.fn()} />,
+    );
+    await screen.findByLabelText("Título");
+    fireEvent.click(screen.getByRole("button", { name: "Criar tarefa" }));
+    await waitFor(() => expect(onCriada).toHaveBeenCalledWith("t1"));
+    expect(api.listMembersDoTime).toHaveBeenCalledWith("sub");
+    const enviado = vi.mocked(api.criarTarefaDaSolicitacao).mock.calls[0][2]!;
+    expect(enviado.tree.children[0].assignee_ids).toEqual(["dentro"]);
   });
 });

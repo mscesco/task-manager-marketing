@@ -193,7 +193,8 @@ async def list_solicitations(
                 # Um envio e de um formulario so: todos os itens tem o mesmo.
                 form_id=lote.items[0].form_id,
                 form_title=formularios.get(lote.items[0].form_id),
-                form_task_template_id=modelos.get(lote.items[0].form_id),
+                form_task_template_id=modelos.get(lote.items[0].form_id, (None, None))[0],
+                form_team_id=modelos.get(lote.items[0].form_id, (None, None))[1],
                 items=[_com_rotulo(item) for item in lote.items],
             )
             for lote in lotes
