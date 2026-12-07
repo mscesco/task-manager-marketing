@@ -1495,11 +1495,12 @@ describe("Board -- visualização em lista", () => {
   it("a troca leva à lista, e a escolha fica guardada para este quadro", async () => {
     montarApi([task({ id: "t1", title: "Post do vestibular" })], []);
     render(<Board acoesDoQuadro={null} title="Quadro geral" podeEditarColunas={false} podeApagarColunas={false} />);
-    fireEvent.click(await screen.findByRole("button", { name: "Lista" }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Visualização:/ }));
+    fireEvent.click(screen.getByRole("menuitemradio", { name: "Lista" }));
 
     const tabela = await screen.findByRole("table");
     expect(within(tabela).getByRole("button", { name: "Post do vestibular" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Lista" }).getAttribute("aria-pressed")).toBe("true");
+    expect(screen.getByRole("button", { name: "Visualização: Lista" })).toBeTruthy();
     expect(Object.values(localStorage)).toContain("lista");
   });
 });

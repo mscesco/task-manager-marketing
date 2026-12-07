@@ -777,6 +777,8 @@ function Minhas() {
             color: "var(--text)", minWidth: 170,
           }}
         />
+        {/* Logo depois da busca, como no quadro. */}
+        <TrocaDeVista vistas={VISTAS_DE_MINHAS_TAREFAS} valor={vista} onChange={setVista} compacto />
 
         {/* Ordenação só no modo quadro, fora dos filtros: não esconde tarefa. */}
         {vista === "kanban" && (
@@ -832,8 +834,6 @@ function Minhas() {
             ))}
           </select>
         )}
-
-        <TrocaDeVista vistas={VISTAS_DE_MINHAS_TAREFAS} valor={vista} onChange={setVista} />
 
         {vista === "lista" && (
           <>

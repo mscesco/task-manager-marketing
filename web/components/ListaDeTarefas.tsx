@@ -193,7 +193,15 @@ function LinhaDaLista({
 
   return (
     <>
-      <tr className="border-b border-border last:border-b-0 hover:bg-surface-2" style={{ opacity: task.is_archived ? 0.6 : 1 }}>
+      {/* A linha inteira abre a tarefa; só a seta das subtarefas não. O botão do título
+          continua sendo o caminho pelo teclado. Selecionar texto não abre. */}
+      <tr
+        className="cursor-pointer border-b border-border last:border-b-0 hover:bg-surface-2"
+        style={{ opacity: task.is_archived ? 0.6 : 1 }}
+        onClick={() => {
+          if (!window.getSelection()?.toString()) onAbrir(task);
+        }}
+      >
         <td className="min-w-[220px] px-3 py-2" style={{ paddingLeft: 12 + nivel * 20 }}>
           <span className="inline-flex items-center gap-1">
             {temFilhas ? (
@@ -204,7 +212,10 @@ function LinhaDaLista({
                 aria-expanded={filhas !== null}
                 aria-label={`${filhas ? "Fechar" : "Abrir"} as subtarefas de ${task.title}`}
                 disabled={carregando}
-                onClick={alternar}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  void alternar();
+                }}
               >
                 {filhas ? <ChevronDown size={14} aria-hidden /> : <ChevronRight size={14} aria-hidden />}
               </button>
@@ -214,7 +225,10 @@ function LinhaDaLista({
             <button
               type="button"
               className="cursor-pointer border-none bg-transparent p-0 text-left font-semibold text-ink hover:underline"
-              onClick={() => onAbrir(task)}
+              onClick={(e) => {
+                e.stopPropagation();
+                onAbrir(task);
+              }}
             >
               {task.title}
             </button>
