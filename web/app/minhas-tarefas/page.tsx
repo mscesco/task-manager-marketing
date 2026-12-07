@@ -12,7 +12,7 @@ import {
 import AppShell from "@/components/AppShell";
 import EmptyState from "@/components/EmptyState";
 import PageHeader from "@/components/PageHeader";
-import { ChevronRight, CornerDownRight, FolderKanban } from "lucide-react";
+import { ChevronDown, ChevronRight, CornerDownRight, FolderKanban } from "lucide-react";
 import Avatar from "@/components/Avatar";
 import Badge from "@/components/Badge";
 import { nomeCurto } from "@/lib/people";
@@ -33,9 +33,6 @@ import {
 } from "@/lib/status";
 import {
   colunaEquivalente,
-  SEMANTICAS,
-  semanticasPadrao,
-  type ColumnSemantic,
   deadlineTonePorColuna,
   rotuloDeColuna,
   type Coluna,
@@ -99,6 +96,27 @@ export default function MinhasTarefasPage() {
   );
 }
 
+const CHAVE_DAS_OCULTAS = "tm_minhas_colunas_ocultas";
+
+function ocultasGuardadas(): Set<string> | null {
+  try {
+    const bruto = localStorage.getItem(CHAVE_DAS_OCULTAS);
+    const lista: unknown = bruto ? JSON.parse(bruto) : null;
+    return Array.isArray(lista) ? new Set(lista.filter((x): x is string => typeof x === "string")) : null;
+  } catch {
+    return null;
+  }
+}
+
+function guardarOcultas(ocultas: Set<string> | null) {
+  try {
+    if (ocultas === null) localStorage.removeItem(CHAVE_DAS_OCULTAS);
+    else localStorage.setItem(CHAVE_DAS_OCULTAS, JSON.stringify([...ocultas]));
+  } catch {
+    // Navegador sem armazenamento (aba anônima cheia): o filtro só não fica guardado.
+  }
+}
+
 function Minhas() {
   const [items, setItems] = useState<MyTaskItem[] | null>(null);
   const [members, setMembers] = useState<Map<string, { name: string }>>(new Map());
@@ -117,8 +135,10 @@ function Minhas() {
 
   // Filtros (client-side, sobre a lista ja carregada). Comecam "tudo visivel".
   const [relFiltro, setRelFiltro] = useState<string>("todas");
-  // Filtro da lista pelo significado da coluna de origem: as colunas de cada quadro não batem.
-  const [semanticasOn, setSemanticasOn] = useState<Set<ColumnSemantic>>(semanticasPadrao);
+  // Filtro da lista pelas colunas, pelo NOME (minúsculo): quadros diferentes com
+  // "Backlog" viram uma pílula só. Guarda as escondidas, para coluna nova aparecer.
+  // `null` = nada guardado: vale o padrão (as concluídas escondidas).
+  const [colunasOcultas, setColunasOcultas] = useState<Set<string> | null>(null);
   // `column_id -> origem` em todos os quadros alcançáveis; `colunas` é só o que a tela desenha.
   const [indice, setIndice] = useState<Map<string, OrigemDaColuna> | null>(null);
   // Arquivadas escondidas por padrao (paridade com o quadro). Sessao-only.
@@ -451,24 +471,29 @@ function Minhas() {
   }
 
   // --- filtros ---
-  function toggleStatus(key: ColumnSemantic) {
-    setSemanticasOn((prev) => {
-      const next = new Set(prev);
-      if (next.has(key)) next.delete(key);
-      else next.add(key);
-      return next;
-    });
+  // Lido depois de montar: no servidor não há `localStorage`.
+  useEffect(() => setColunasOcultas(ocultasGuardadas()), []);
+  function mudarOcultas(proximas: Set<string>) {
+    setColunasOcultas(proximas);
+    guardarOcultas(proximas);
+  }
+  function toggleStatus(nome: string) {
+    const next = new Set(ocultas);
+    if (next.has(nome)) next.delete(nome);
+    else next.add(nome);
+    mudarOcultas(next);
   }
   function todosStatus() {
-    setSemanticasOn(new Set(SEMANTICAS.map((s) => s.key)));
+    mudarOcultas(new Set());
   }
   function limparStatus() {
-    setSemanticasOn(new Set());
+    mudarOcultas(new Set(colunasDaLista.map((c) => c.chave)));
   }
   function limparTudo() {
     setRelFiltro("todas");
     // Volta ao padrão da tela (concluídas escondidas), não a "tudo ligado".
-    setSemanticasOn(semanticasPadrao());
+    setColunasOcultas(null);
+    guardarOcultas(null);
   }
 
   // Arquivadas escondidas por padrão, filtradas no cliente. `itemsBase` alimenta as duas vistas;
@@ -504,18 +529,37 @@ function Minhas() {
     [items, mostrarArquivadas]
   );
 
+  // As pílulas: as colunas das minhas tarefas, uma por nome, na ordem do quadro.
+  const colunasDaLista = useMemo(() => {
+    const porNome = new Map<string, { chave: string; nome: string; cor: string; posicao: number; concluida: boolean }>();
+    for (const t of itemsBase) {
+      const c = posicaoDaTarefa.get(t.id)?.origem.coluna;
+      if (!c) continue;
+      const chave = c.name.trim().toLowerCase();
+      const ja = porNome.get(chave);
+      if (!ja || c.position < ja.posicao) {
+        porNome.set(chave, { chave, nome: c.name, cor: c.color, posicao: c.position, concluida: c.semantic === "DONE" });
+      }
+    }
+    return [...porNome.values()].sort((a, b) => a.posicao - b.posicao || a.nome.localeCompare(b.nome, "pt-BR"));
+  }, [itemsBase, posicaoDaTarefa]);
+  const ocultas = useMemo(
+    () => colunasOcultas ?? new Set(colunasDaLista.filter((c) => c.concluida).map((c) => c.chave)),
+    [colunasOcultas, colunasDaLista],
+  );
+
   // Aplica relacao + coluna sobre a lista carregada.
   const filtrados = useMemo(() => {
     return itemsBase.filter((t) => {
       // Sem origem conhecida (quadro fora do alcance), passa.
       const origem = posicaoDaTarefa.get(t.id)?.origem.coluna;
-      const okStatus = origem === undefined || semanticasOn.has(origem.semantic);
+      const okStatus = origem === undefined || !ocultas.has(origem.name.trim().toLowerCase());
       const okRel = relFiltro === "todas" || t.relations.includes(relFiltro);
       const okBusca =
         buscaNorm === "" || normalizarBusca(t.title).includes(buscaNorm);
       return okStatus && okRel && okBusca;
     });
-  }, [itemsBase, semanticasOn, relFiltro, buscaNorm, posicaoDaTarefa]);
+  }, [itemsBase, ocultas, relFiltro, buscaNorm, posicaoDaTarefa]);
 
   // Agrupa a lista filtrada por data de entrega (string "YYYY-MM-DD" já ordena);
   // sem prazo por último.
@@ -579,7 +623,8 @@ function Minhas() {
       : filhosFocado;
 
   const visiveis = vista === "kanban" ? porRelacao.length : filtrados.length;
-  const todosLigados = semanticasOn.size === SEMANTICAS.length;
+  const todosLigados = colunasDaLista.every((c) => !ocultas.has(c.chave));
+  const nenhumLigado = colunasDaLista.every((c) => ocultas.has(c.chave));
   // Tarefas de vários quadros: o nome leva o quadro ("Audiovisual · A fazer"), senão
   // o "Agrupar por coluna" e a prévia mostram duas "A fazer" sem dizer de onde.
   const colunasComQuadro = [...(indice?.values() ?? [])].map((o) => ({
@@ -800,14 +845,16 @@ function Minhas() {
 
         {/* Um seletor de time por visão: a lista tem "Todos" e vai na URL; o quadro exige um time. */}
         {timesDisponiveis.length > 1 && (
+          // Mesma cara do botão de visualização ao lado: altura, fonte e a seta.
+          <span className="relative inline-flex">
           <select
-            className="input"
+            className="btn appearance-none"
             aria-label={
               vista === "lista"
                 ? "Time das minhas tarefas"
                 : "Time do quadro"
             }
-            style={{ width: "auto", padding: "5px 10px", fontSize: 12 }}
+            style={{ fontSize: 13, padding: "6px 30px 6px 10px", fontWeight: 600, cursor: "pointer" }}
             value={
               vista === "lista"
                 ? (timeDaLista ?? ALL_TEAMS)
@@ -833,6 +880,12 @@ function Minhas() {
               </option>
             ))}
           </select>
+          <ChevronDown
+            size={14}
+            aria-hidden
+            className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-ink-faint"
+          />
+          </span>
         )}
 
         {vista === "lista" && (
@@ -840,13 +893,13 @@ function Minhas() {
             <span style={{ width: 1, height: 22, background: "var(--border)", flexShrink: 0 }} />
 
         <div style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center" }}>
-          {SEMANTICAS.map((s) => {
-            const on = semanticasOn.has(s.key);
+          {colunasDaLista.map((s) => {
+            const on = !ocultas.has(s.chave);
             return (
               <button
-                key={s.key}
+                key={s.chave}
                 type="button"
-                onClick={() => toggleStatus(s.key)}
+                onClick={() => toggleStatus(s.chave)}
                 aria-pressed={on}
                 className="tappable"
                 style={{
@@ -861,11 +914,11 @@ function Minhas() {
                 <span
                   style={{
                     width: 8, height: 8, borderRadius: 999, flexShrink: 0,
-                    background: on ? s.color : "var(--text-faint)",
+                    background: on ? s.cor : "var(--text-faint)",
                     opacity: on ? 1 : 0.45,
                   }}
                 />
-                {s.label}
+                {s.nome}
               </button>
             );
           })}
@@ -888,13 +941,13 @@ function Minhas() {
           <button
             type="button"
             onClick={limparStatus}
-            disabled={semanticasOn.size === 0}
+            disabled={nenhumLigado}
             className="tappable"
             style={{
               padding: "5px 8px", borderRadius: "var(--radius)", border: "none",
               background: "transparent",
-              color: semanticasOn.size === 0 ? "var(--text-faint)" : "var(--accent)",
-              fontSize: 12, fontWeight: 600, cursor: semanticasOn.size === 0 ? "default" : "pointer",
+              color: nenhumLigado ? "var(--text-faint)" : "var(--accent)",
+              fontSize: 12, fontWeight: 600, cursor: nenhumLigado ? "default" : "pointer",
             }}
           >
             Limpar

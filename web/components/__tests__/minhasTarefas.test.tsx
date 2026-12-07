@@ -238,6 +238,8 @@ function montarApi(
 
 beforeEach(() => {
   vi.clearAllMocks();
+  // O filtro das colunas fica guardado no navegador: cada teste começa sem nada.
+  localStorage.clear();
 });
 
 afterEach(() => {
@@ -301,24 +303,10 @@ describe("minhas-tarefas -- fiacao da tela", () => {
   });
 
   // ------------------------------------------------------------------ 1c
-  it("os chips de filtro sao os quatro significados, nao as colunas", async () => {
-    // As colunas de cada quadro nao batem; o significado vale em todos.
-    montarApi([item({ id: "t1", title: "Uma tarefa" })]);
-
-    render(<MinhasTarefasPage />);
-    await waitFor(() => {
-      expect(screen.getByText("Uma tarefa")).toBeTruthy();
-    });
-
-    for (const nome of ["A fazer", "Fazendo", "Feito", "Cancelado"]) {
-      expect(screen.getByRole("button", { name: nome })).toBeTruthy();
-    }
-    expect(screen.queryByRole("button", { name: "Em Andamento" })).toBeNull();
-  });
-
-  it("desligar Fazendo esconde a tarefa em andamento e deixa a cancelada", async () => {
+  it("os chips de filtro sao as colunas das minhas tarefas, pelo nome", async () => {
     montarApi([
       item({ id: "t1", title: "Em andamento", status: "IN_PROGRESS", column_id: "col-progress" }),
+      item({ id: "t2", title: "Ja concluida", status: "COMPLETED", column_id: "col-done" }),
       item({ id: "t3", title: "Cancelada", status: "CANCELLED", column_id: "col-cancel" }),
     ]);
 
@@ -327,12 +315,42 @@ describe("minhas-tarefas -- fiacao da tela", () => {
       expect(screen.getByText("Em andamento")).toBeTruthy();
     });
 
-    fireEvent.click(screen.getByRole("button", { name: "Fazendo" }));
+    for (const nome of ["Em Andamento", "Concluído", "Cancelado"]) {
+      expect(screen.getByRole("button", { name: nome })).toBeTruthy();
+    }
+    // A concluída começa desligada; os significados antigos não são mais pílula.
+    expect(screen.getByRole("button", { name: "Concluído" }).getAttribute("aria-pressed")).toBe("false");
+    expect(screen.queryByRole("button", { name: "Fazendo" })).toBeNull();
+  });
+
+  it("⚠️ desligar uma coluna esconde as tarefas dela, e a escolha volta ao reabrir a tela", async () => {
+    const tarefas = [
+      item({ id: "t1", title: "Em andamento", status: "IN_PROGRESS", column_id: "col-progress" }),
+      item({ id: "t3", title: "Cancelada", status: "CANCELLED", column_id: "col-cancel" }),
+    ];
+    montarApi(tarefas);
+
+    render(<MinhasTarefasPage />);
+    await waitFor(() => {
+      expect(screen.getByText("Em andamento")).toBeTruthy();
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "Em Andamento" }));
 
     await waitFor(() => {
       expect(screen.queryByText("Em andamento")).toBeNull();
     });
     expect(screen.getByText("Cancelada")).toBeTruthy();
+
+    // Sair e voltar: o filtro continua, sem filtrar de novo.
+    cleanup();
+    montarApi(tarefas);
+    render(<MinhasTarefasPage />);
+    await waitFor(() => {
+      expect(screen.getByText("Cancelada")).toBeTruthy();
+    });
+    expect(screen.queryByText("Em andamento")).toBeNull();
+    expect(screen.getByRole("button", { name: "Em Andamento" }).getAttribute("aria-pressed")).toBe("false");
   });
 
   // ------------------------------------------------------------------ 2
