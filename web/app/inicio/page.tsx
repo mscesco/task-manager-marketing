@@ -26,7 +26,7 @@ import {
   type Member,
   type Team,
 } from "@/lib/api";
-import { navHref } from "@/lib/activeTeam";
+import { navHref, TEAM_PARAM } from "@/lib/activeTeam";
 import { useActiveTeam, useActiveTeamId } from "@/lib/useActiveTeam";
 import { isIsoDay, periodLabel, type Period } from "@/lib/teamDashboard";
 
@@ -190,6 +190,20 @@ function Home() {
   const manager = managerSeen;
   const hasFilter = !!personId || !!subteamId || !!period;
 
+  // A tela de exportação leva os filtros desta.
+  function exportTasksHref(): string {
+    const q = new URLSearchParams();
+    if (teamId) q.set(TEAM_PARAM, teamId);
+    if (subteamId) q.set(SUBTEAM_PARAM, subteamId);
+    if (personId) q.set(PERSON_PARAM, personId);
+    if (period) {
+      q.set(START_PARAM, period.start);
+      q.set(END_PARAM, period.end);
+    }
+    const s = q.toString();
+    return `/inicio/exportar${s ? `?${s}` : ""}`;
+  }
+
   return (
     <div className="flex flex-col gap-4">
       <PageHeader
@@ -220,6 +234,7 @@ function Home() {
               )}
               <ExportMenu
                 onSpreadsheet={() => exportDashboard(scope, personId, period)}
+                tasksHref={exportTasksHref()}
               />
             </div>
           ) : undefined

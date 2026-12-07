@@ -8,6 +8,7 @@ import {
 } from "@/lib/coluna";
 import { soleRootTeam } from "@/lib/rootTeams";
 import type { AchadoDaBusca, CorpoDoMover, PreviaDoMover } from "@/lib/moverTarefa";
+import type { ExportChoices } from "@/lib/exportarTarefas";
 import type { Permission } from "@/lib/permissions.generated";
 
 // Cliente único do backend: URL base, token, 401 (refresh) e o 409 de troca de senha.
@@ -3089,6 +3090,37 @@ export async function exportDashboard(
   }
   const s = q.toString();
   await downloadFile(`/api/v1/dashboard/export${s ? `?${s}` : ""}`, "painel.xlsx");
+}
+
+/** As tarefas em planilha, com os campos escolhidos (Spec 070). */
+export async function exportTasks(
+  filters: {
+    teamId: string | null;
+    assigneeId: string | null;
+    period: { start: string; end: string } | null;
+  },
+  c: ExportChoices
+): Promise<void> {
+  const q = new URLSearchParams();
+  if (filters.teamId) q.set("under_team_id", filters.teamId);
+  if (filters.assigneeId) q.set("assignee_id", filters.assigneeId);
+  q.set("scope", c.scope);
+  // Em "todas em aberto" o período não vale; em "por período" e "do painel", sim.
+  if (filters.period && c.scope !== "open") {
+    q.set("start", filters.period.start);
+    q.set("end", filters.period.end);
+  }
+  if (c.scope === "period") {
+    q.set("date_field", c.dateField);
+    q.set("done", String(c.done));
+  }
+  q.set("subtasks", String(c.subtasks));
+  for (const f of c.fields) q.append("fields", f);
+  q.set("comments", c.comments);
+  q.set("format", c.format);
+  // O link de cada tarefa aponta para onde a tela está aberta.
+  if (c.fields.includes("link")) q.set("origin", window.location.origin);
+  await downloadFile(`/api/v1/dashboard/export/tasks?${q}`, `tarefas.${c.format}`);
 }
 
 // ---- Base: planilha.

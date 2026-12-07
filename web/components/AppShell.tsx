@@ -381,7 +381,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
             href={navHref("/inicio", publicado)}
             title={!open ? "Início" : undefined}
             aria-label={!open ? "Início" : undefined}
-            className={itemCls(pathname === "/inicio")}
+            className={itemCls(pathname === "/inicio" || pathname.startsWith("/inicio/"))}
           >
             <House size={18} className="shrink-0" />
             {open && <span className="truncate">Início</span>}

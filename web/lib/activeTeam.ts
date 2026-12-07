@@ -20,6 +20,7 @@ const ROTAS_COM_TIME = ["/times/", "/quadro/"] as const;
  */
 export const TEAM_PARAM_SCREENS = [
   "/inicio",
+  "/inicio/exportar",
   "/minhas-tarefas",
   "/projetos",
   "/arquivadas",
