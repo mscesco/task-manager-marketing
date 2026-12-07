@@ -576,7 +576,8 @@ export default function CronogramaDeTarefas({
                               {dentro ? task.title : ""}
                             </span>
                             {dentro && primeira && (
-                              <span aria-hidden className="mr-1 shrink-0">
+                              // `flex`: sem ele o avatar (inline-flex) senta na linha de base e desce.
+                              <span aria-hidden className="mr-1 flex shrink-0">
                                 <Avatar id={primeira} name={nomeDe(primeira)} size="xs" />
                               </span>
                             )}
