@@ -144,7 +144,7 @@ function ExportTasks() {
     .join(" · ");
 
   return (
-    <div className="flex max-w-[860px] flex-col gap-4">
+    <div className="mx-auto flex w-full max-w-[860px] flex-col gap-4">
       <a
         href={navHref("/inicio", active)}
         className="flex w-fit items-center gap-1.5 text-sm text-ink-soft no-underline hover:text-accent"
@@ -159,13 +159,8 @@ function ExportTasks() {
       </p>
 
       {c && (
-        <form
-          className="flex flex-col gap-4"
-          onSubmit={(e) => {
-            e.preventDefault();
-            void download();
-          }}
-        >
+        // Sem <form>: o PeriodPicker tem o dele, e form dentro de form é HTML inválido.
+        <div className="flex flex-col gap-4">
           <Section title="Quais tarefas">
             <fieldset className="m-0 flex flex-col gap-2 border-0 p-0">
               <legend className="sr-only">Quais tarefas</legend>
@@ -307,12 +302,17 @@ function ExportTasks() {
             </div>
           )}
           <div>
-            <button type="submit" className="btn btn-primary" disabled={busy}>
+            <button
+              type="button"
+              className="btn btn-primary"
+              disabled={busy}
+              onClick={() => void download()}
+            >
               <Download size={14} aria-hidden="true" className={busy ? "animate-pulse" : ""} />
               {busy ? "Gerando…" : "Baixar arquivo"}
             </button>
           </div>
-        </form>
+        </div>
       )}
     </div>
   );
