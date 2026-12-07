@@ -106,7 +106,7 @@ describe("CalendarioDeTarefas", () => {
       />,
     );
     fireEvent.click(screen.getByRole("button", { name: "Mostrar subtarefas" }));
-    await waitFor(() => expect(screen.getByTitle("Campanha › Arte")).toBeTruthy());
+    await waitFor(() => expect(screen.getByRole("button", { name: "Campanha › Arte" })).toBeTruthy());
     expect(screen.getByRole("button", { name: "Mostrar subtarefas" }).getAttribute("aria-pressed")).toBe("true");
   });
 });
@@ -141,6 +141,8 @@ describe("CalendarioDeTarefas -- prévia", () => {
       const t = task({ id: "1", title: "Campanha", due_date: HOJE, subtask_total: 4, subtask_done: 1 });
       render(<CalendarioDeTarefas tarefas={[t]} colunas={[COL]} onAbrir={vi.fn()} onAtualizada={vi.fn()} />);
       const cartao = screen.getByRole("button", { name: "Campanha" }).closest("li")!;
+      // ⚠️ Sem `title`: a dica preta do navegador aparecia por cima da prévia.
+      expect(cartao.hasAttribute("title")).toBe(false);
       fireEvent.pointerEnter(cartao, { pointerType: "mouse" });
       expect(screen.queryByRole("tooltip")).toBeNull();
       act(() => vi.advanceTimersByTime(450));

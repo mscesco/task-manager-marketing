@@ -96,7 +96,8 @@ export default function Calendario<T extends ItemDoCalendario>({
         onDragStart={(e) => e.dataTransfer.setData("text/plain", item.id)}
         className={`relative rounded-md border border-l-[3px] border-border bg-surface px-1.5 py-1 text-[12.5px] leading-[1.35] text-ink shadow-[0_1px_1px_rgba(16,24,40,0.04)] ${item.esmaecido ? "opacity-60" : ""} ${podeArrastar ? "cursor-grab active:cursor-grabbing" : ""}`}
         style={{ borderLeftColor: item.corDoAviso ?? item.cor ?? "var(--border)" }}
-        title={dica}
+        // Com prévia, a dica do navegador apareceria por cima dela.
+        title={previa ? undefined : dica}
       >
         {item.antes && <span className="block truncate text-[11px] text-ink-faint">{item.antes}</span>}
             {/* Duas linhas no mês, quatro na semana; o avatar flutua no canto e o texto contorna. */}
