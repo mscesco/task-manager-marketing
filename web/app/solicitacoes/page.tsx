@@ -29,6 +29,7 @@ import {
   X,
 } from "lucide-react";
 import AppShell from "@/components/AppShell";
+import CriarTarefaDoModelo from "@/components/CriarTarefaDoModelo";
 import Avatar from "@/components/Avatar";
 import Badge from "@/components/Badge";
 import EmptyState from "@/components/EmptyState";
@@ -870,6 +871,9 @@ function SecaoDemanda({
   const [marcandoTarefa, setMarcandoTarefa] = useState(false);
   // Id da tarefa recém-criada, para oferecer "abrir a tarefa" sem outro request.
   const [tarefaNova, setTarefaNova] = useState<string | null>(null);
+  // Formulário com modelo: "Criar tarefa" abre a revisão em vez de criar direto.
+  const modeloDoForm = envio.form_task_template_id ?? null;
+  const [revisandoModelo, setRevisandoModelo] = useState(false);
   const [refTarefa, setRefTarefa] = useState("");
   const [copiado, setCopiado] = useState(false);
 
@@ -1051,6 +1055,7 @@ function SecaoDemanda({
                 onClick={() =>
                   acao(async () => {
                     await aprovarSolicitacao(item.id);
+                    if (modeloDoForm) return setRevisandoModelo(true);
                     try {
                       const nova = await criarTarefaDaSolicitacao(item.id);
                       setTarefaNova(nova.task_id);
@@ -1126,14 +1131,33 @@ function SecaoDemanda({
             className="btn btn-primary"
             disabled={agindo}
             onClick={() =>
-              acao(async () => {
-                const nova = await criarTarefaDaSolicitacao(item.id);
-                setTarefaNova(nova.task_id);
-              }, "Não foi possível criar a tarefa.")
+              modeloDoForm
+                ? setRevisandoModelo(true)
+                : acao(async () => {
+                    const nova = await criarTarefaDaSolicitacao(item.id);
+                    setTarefaNova(nova.task_id);
+                  }, "Não foi possível criar a tarefa.")
             }
           >
             {agindo ? "Criando…" : "Criar tarefa"}
           </button>
+        )}
+        {revisandoModelo && modeloDoForm && (
+          <CriarTarefaDoModelo
+            solicitacaoId={item.id}
+            titulo={`[${cat.titulo}] ${item.summary}`}
+            templateId={modeloDoForm}
+            timeId={envio.form_team_id ?? null}
+            onFechar={() => {
+              setRevisandoModelo(false);
+              void onMudou();
+            }}
+            onCriada={(taskId) => {
+              setRevisandoModelo(false);
+              setTarefaNova(taskId);
+              void onMudou();
+            }}
+          />
         )}
         {aceito && !item.task_created_at && !marcandoTarefa && (
           <button className="btn" onClick={() => setMarcandoTarefa(true)}>

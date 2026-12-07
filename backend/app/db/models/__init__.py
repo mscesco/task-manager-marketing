@@ -36,6 +36,7 @@ from app.db.models.operational import (
     ProjectTag,
     ProjectTagLink,
     Task,
+    TaskTemplate,
 )
 from app.db.models.organization import Team, User, UserTeam, Workspace
 from app.db.models.rate_limit import RateLimitHit
@@ -59,6 +60,7 @@ __all__ = [  # noqa: RUF022 -- agrupado por assunto, de proposito
     "ProjectTag",
     "ProjectTagLink",
     "Task",
+    "TaskTemplate",
     # Quadro
     "Board",
     "BoardColumn",

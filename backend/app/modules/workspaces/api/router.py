@@ -92,6 +92,10 @@ async def list_teams(
                     and ctx.has_permission_in("base.create", t.id)
                 ),
                 can_create_form=ctx.has_permission_in("form.create", t.id),
+                can_manage_templates=(
+                    t.parent_team_id is None
+                    and ctx.has_permission_in("project.update", t.id)
+                ),
                 can_delete=(
                     t.parent_team_id is not None
                     and ctx.has_permission_in("subteam.delete", t.id)

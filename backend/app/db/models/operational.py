@@ -25,6 +25,7 @@ from sqlalchemy import (
     Time,
     UniqueConstraint,
 )
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.dialects.postgresql import UUID as PG_UUID
 from sqlalchemy.orm import Mapped, mapped_column
 from sqlalchemy.sql import text
@@ -224,6 +225,41 @@ class ProjectStatusOption(UUIDPrimaryKeyMixin, TimestampMixin, Base):
         Enum(ProjectStatus, name="project_status", create_type=False),
         nullable=True,
     )
+
+
+class TaskTemplate(UUIDPrimaryKeyMixin, TimestampMixin, Base):
+    """Modelo de tarefa do time raiz. Nao e tarefa: nada que le `task` o enxerga.
+
+    `tree` e a tarefa e as subtarefas, validadas em `domain/task_template.py`.
+    """
+
+    __tablename__ = "task_template"
+    __table_args__ = (
+        UniqueConstraint("id", "workspace_id", name="uq_task_template_id_workspace"),
+        UniqueConstraint("team_id", "name", name="uq_task_template_team_name"),
+        ForeignKeyConstraint(
+            ["team_id", "workspace_id"],
+            ["team.id", "team.workspace_id"],
+            ondelete="RESTRICT",
+            name="task_template_team",
+        ),
+        ForeignKeyConstraint(
+            ["created_by", "workspace_id"],
+            ["users.id", "users.workspace_id"],
+            ondelete="RESTRICT",
+            name="task_template_created_by",
+        ),
+    )
+
+    workspace_id: Mapped[uuid.UUID] = mapped_column(
+        PG_UUID(as_uuid=True),
+        ForeignKey("workspace.id", ondelete="RESTRICT"),
+        nullable=False,
+    )
+    team_id: Mapped[uuid.UUID] = mapped_column(PG_UUID(as_uuid=True), nullable=False)
+    name: Mapped[str] = mapped_column(String(120), nullable=False)
+    tree: Mapped[dict] = mapped_column(JSONB, nullable=False)
+    created_by: Mapped[uuid.UUID] = mapped_column(PG_UUID(as_uuid=True), nullable=False)
 
 
 class ProjectTagLink(UUIDPrimaryKeyMixin, Base):

@@ -1,12 +1,12 @@
 "use client";
 
 import { useCallback, useState } from "react";
-import { Archive, ArchiveRestore, Copy, FolderInput, MoreHorizontal, Trash2 } from "lucide-react";
+import { Archive, ArchiveRestore, Copy, FolderInput, LayoutTemplate, MoreHorizontal, Trash2 } from "lucide-react";
 
 import AnchoredPanel, { useAnchoredPanel } from "@/components/AnchoredPanel";
 
 /**
- * O "⋯" do cabecalho do detalhe: Mover, Duplicar, Arquivar e Excluir.
+ * O "⋯" do cabecalho do detalhe: Mover, Duplicar, Salvar como modelo, Arquivar e Excluir.
  * Quem decide se cada item aparece e o `TaskDetail`; `undefined` = o item nao existe.
  */
 export default function MenuDaTarefa({
@@ -14,6 +14,7 @@ export default function MenuDaTarefa({
   arquivando,
   onMover,
   onDuplicar,
+  onSalvarComoModelo,
   onAlternarArquivo,
   onExcluir,
 }: {
@@ -21,6 +22,7 @@ export default function MenuDaTarefa({
   arquivando: boolean;
   onMover?: () => void;
   onDuplicar?: () => void;
+  onSalvarComoModelo?: () => void;
   onAlternarArquivo: () => void;
   onExcluir?: () => void;
 }) {
@@ -43,6 +45,7 @@ export default function MenuDaTarefa({
   const itens = [
     onMover && { rotulo: "Mover…", Icone: FolderInput, acao: onMover },
     onDuplicar && { rotulo: "Duplicar", Icone: Copy, acao: onDuplicar },
+    onSalvarComoModelo && { rotulo: "Salvar como modelo", Icone: LayoutTemplate, acao: onSalvarComoModelo },
     {
       rotulo: arquivando ? "…" : arquivada ? "Desarquivar" : "Arquivar",
       Icone: arquivada ? ArchiveRestore : Archive,
