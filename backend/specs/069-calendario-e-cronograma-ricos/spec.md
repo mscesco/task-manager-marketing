@@ -74,6 +74,26 @@ do tempo deixa um vazio à direita.
   cronograma (para ele continuar cabendo na altura).
 - Nos meses do cronograma, sem sombra de fim de semana (viraria listras finas).
 
+Pedidos dela nos testes de 07/12:
+
+- **Calendário na altura da tela:** na semana, as colunas vão até o fim da tela; no
+  mês, as linhas dividem a altura sem ficar menores que 3 cartões e mostram mais
+  cartões quando cabem. A medida se refaz quando algo aparece acima (pastilhas de
+  filtro, meta do projeto).
+- **Cronograma rola de lado:** trackpad ou Shift + roda andam os dias, sem as setas.
+- **"Mostrar subtarefas"** vira "Ocultar subtarefas" quando elas estão à vista.
+- **Lista:** clicar em qualquer lugar da linha abre a tarefa; só a seta das
+  subtarefas não.
+- **Visualização e time viram menus** (`MenuDeEscolha`), no lugar dos quatro botões
+  e do `<select>`, logo depois da busca, no quadro e em Minhas tarefas.
+- **Minhas tarefas filtra pelas colunas reais** (nome e cor), não pelos quatro
+  significados: as do quadro geral do time, na ordem dele, e depois as de outros
+  quadros onde a pessoa tem tarefa; colunas de mesmo nome viram uma pílula só.
+  Concluídas começam escondidas; a escolha fica no navegador.
+- **"Mostrar" de Minhas tarefas aceita várias escolhas** (designadas, que criei, que
+  sigo). Padrão: designadas e seguidas, então a tarefa que a pessoa só criou para
+  outra não aparece até marcar "Que criei". A escolha fica no navegador.
+
 ## Fatias (um commit cada, um PR só saindo de `main`)
 
 - **A — calendário:** cartão (P1), limite por dia e "+N mais" (P2), visão de

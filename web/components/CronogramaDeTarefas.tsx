@@ -123,7 +123,9 @@ export default function CronogramaDeTarefas({
     const el = area.current;
     if (!el) return;
     const rolar = (e: WheelEvent) => {
-      const dx = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.shiftKey ? e.deltaY : 0;
+      const bruto = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.shiftKey ? e.deltaY : 0;
+      // Firefox com roda de mouse conta em linhas (~3 por passo), não em pixels.
+      const dx = e.deltaMode === 1 ? bruto * 16 : bruto;
       if (dx === 0) return;
       // `passive: false`: sem isso, Shift + roda também rolaria a página.
       e.preventDefault();
@@ -147,9 +149,15 @@ export default function CronogramaDeTarefas({
     };
     medir();
     window.addEventListener("resize", medir);
-    return () => window.removeEventListener("resize", medir);
-    // O painel "Sem data" em cima (tela estreita) muda o topo quando cresce.
-  }, [celular, subtarefas, tarefas.length]);
+    // Algo novo acima do quadro (pastilhas de filtro, "Sem data" em cima na tela
+    // estreita) muda a altura da página: mede de novo.
+    const ro = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(medir);
+    ro?.observe(document.body);
+    return () => {
+      window.removeEventListener("resize", medir);
+      ro?.disconnect();
+    };
+  }, [celular]);
   useEffect(() => {
     listMembers()
       .then((ms) => setNomes(new Map(ms.map((m) => [m.id, m.name]))))

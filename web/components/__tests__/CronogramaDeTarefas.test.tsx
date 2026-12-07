@@ -95,6 +95,9 @@ describe("CronogramaDeTarefas", () => {
     expect(screen.getByText(new RegExp(`^${dataParaTela(somarDias(inicial, 3))} –`))).toBeTruthy();
     fireEvent.wheel(area, { deltaX: 0, deltaY: 300 });
     expect(screen.getByText(new RegExp(`^${dataParaTela(somarDias(inicial, 3))} –`))).toBeTruthy();
+    // Firefox com roda de mouse manda linhas (deltaMode 1), ~3 por passo: um passo ≈ 1 dia.
+    fireEvent.wheel(area, { deltaY: 3, deltaMode: 1, shiftKey: true });
+    expect(screen.getByText(new RegExp(`^${dataParaTela(somarDias(inicial, 4))} –`))).toBeTruthy();
   });
 
   it("no celular pede uma tela maior", () => {

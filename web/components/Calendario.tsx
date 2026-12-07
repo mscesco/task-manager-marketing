@@ -79,7 +79,14 @@ export default function Calendario<T extends ItemDoCalendario>({
     };
     medir();
     window.addEventListener("resize", medir);
-    return () => window.removeEventListener("resize", medir);
+    // A página muda de altura quando aparece algo acima da grade (pastilhas de
+    // filtro, meta do projeto): mede de novo, senão a grade passa do fim da tela.
+    const ro = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(medir);
+    ro?.observe(document.body);
+    return () => {
+      window.removeEventListener("resize", medir);
+      ro?.disconnect();
+    };
   }, [modo, celular, semanas.length]);
   // Semana: a coluna vai até o fim da tela. Mês: as linhas dividem a altura, sem
   // ficar menores que 3 cartões (tela baixa rola um pouco, como antes).
