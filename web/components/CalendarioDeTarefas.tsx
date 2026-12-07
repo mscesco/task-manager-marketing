@@ -120,11 +120,10 @@ export default function CalendarioDeTarefas({
         <button
           type="button"
           className="btn mb-3 w-full text-sm"
-          aria-pressed={subtarefas !== null}
           disabled={carregando}
           onClick={alternarSubtarefas}
         >
-          {carregando ? "Carregando…" : "Mostrar subtarefas"}
+          {carregando ? "Carregando…" : subtarefas !== null ? "Ocultar subtarefas" : "Mostrar subtarefas"}
         </button>
       }
     />

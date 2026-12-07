@@ -3,7 +3,7 @@
 // Arrastar para outro dia chama `onSoltar`; a alternativa de teclado é abrir o item
 // (`onAbrir`) e mudar a data por lá.
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Check, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight } from "lucide-react";
 import AnchoredPanel, { useAnchoredPanel } from "@/components/AnchoredPanel";
 import Avatar from "@/components/Avatar";
@@ -23,6 +23,13 @@ import { agoraNoWorkspace } from "@/lib/prazo";
 import { useFaixaDeTela } from "@/lib/useFaixaDeTela";
 
 const DIAS = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
+// Medidas para encher a altura da tela: o cabeçalho dos dias, a legenda e a margem
+// de baixo; no mês, a linha mínima (3 cartões) e o que cada cartão ocupa.
+const CABECALHO = 22;
+const RODAPE = 48;
+const LINHA_MINIMA = 144;
+const ALTURA_DO_CARTAO = 48;
+const MIOLO_DA_CELULA = 54;
 type Modo = "mes" | "semana";
 
 export default function Calendario<T extends ItemDoCalendario>({
@@ -55,11 +62,30 @@ export default function Calendario<T extends ItemDoCalendario>({
   // Girar o aparelho troca mês por semana.
   useEffect(() => setJanela(janelaDeHoje()), [celular]); // eslint-disable-line react-hooks/exhaustive-deps
   const [sobre, setSobre] = useState<string | null>(null);
+  // A grade enche a altura da tela; `null` = ainda não medida (fica o tamanho fixo).
+  const grade = useRef<HTMLTableElement>(null);
+  const [alturaUtil, setAlturaUtil] = useState<number | null>(null);
 
   const semanas = diasDaJanela(janela);
   const { porDia, semData } = itensPorDia(itens, semanas.flat());
   const doTitulo = mesDaJanela(janela);
   const ultimo = semanas[semanas.length - 1][6];
+  useLayoutEffect(() => {
+    const medir = () => {
+      const el = grade.current;
+      if (!el) return;
+      const topo = el.getBoundingClientRect().top + window.scrollY;
+      setAlturaUtil(window.innerHeight - topo - CABECALHO - RODAPE);
+    };
+    medir();
+    window.addEventListener("resize", medir);
+    return () => window.removeEventListener("resize", medir);
+  }, [modo, celular, semanas.length]);
+  // Semana: a coluna vai até o fim da tela. Mês: as linhas dividem a altura, sem
+  // ficar menores que 3 cartões (tela baixa rola um pouco, como antes).
+  const alturaDaSemana = Math.max(320, alturaUtil ?? 520);
+  const alturaDaLinha = Math.max(LINHA_MINIMA, (alturaUtil ?? 0) / semanas.length);
+  const cartoesPorDia = Math.max(LIMITE_POR_DIA, Math.floor((alturaDaLinha - MIOLO_DA_CELULA) / ALTURA_DO_CARTAO));
   const curto = (dia: string) => `${dia.slice(8)}/${dia.slice(5, 7)}`;
   const porId = new Map(itens.map((i) => [i.id, i]));
 
@@ -130,7 +156,7 @@ export default function Calendario<T extends ItemDoCalendario>({
   const celula = (dia: string, doMes: boolean) => {
     const doDia = porDia.get(dia) ?? [];
     // Só o mês tem limite: na semana a coluna é alta e rola.
-    const cabem = modo === "mes" && !celular ? LIMITE_POR_DIA : doDia.length;
+    const cabem = modo === "mes" && !celular ? cartoesPorDia : doDia.length;
     return (
       <>
         <span
@@ -248,7 +274,7 @@ export default function Calendario<T extends ItemDoCalendario>({
             ))}
           </ul>
         ) : (
-          <table className="w-full table-fixed border-collapse">
+          <table ref={grade} className="w-full table-fixed border-collapse">
             <thead>
               <tr>
                 {DIAS.map((d) => (
@@ -266,12 +292,15 @@ export default function Calendario<T extends ItemDoCalendario>({
                       key={dia}
                       data-dia={dia}
                       className={`border border-border p-1.5 align-top ${
-                        modo === "semana" ? "h-[520px]" : "h-36"
-                      } ${i === 0 || i === 6 ? "bg-surface-2/50" : ""} ${realce(dia)}`}
+                        i === 0 || i === 6 ? "bg-surface-2/50" : ""
+                      } ${realce(dia)}`}
+                      style={{ height: modo === "semana" ? alturaDaSemana : alturaDaLinha }}
                       {...soltarAqui(dia)}
                     >
                       {modo === "semana" ? (
-                        <div className="max-h-[505px] overflow-y-auto">{celula(dia, true)}</div>
+                        <div className="overflow-y-auto" style={{ maxHeight: alturaDaSemana - 15 }}>
+                          {celula(dia, true)}
+                        </div>
                       ) : (
                         celula(dia, Number(dia.slice(5, 7)) === doTitulo.mes)
                       )}

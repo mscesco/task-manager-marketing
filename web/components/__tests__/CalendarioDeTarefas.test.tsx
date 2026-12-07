@@ -107,7 +107,10 @@ describe("CalendarioDeTarefas", () => {
     );
     fireEvent.click(screen.getByRole("button", { name: "Mostrar subtarefas" }));
     await waitFor(() => expect(screen.getByRole("button", { name: "Campanha › Arte" })).toBeTruthy());
-    expect(screen.getByRole("button", { name: "Mostrar subtarefas" }).getAttribute("aria-pressed")).toBe("true");
+    // ⚠️ O texto diz o estado: com as subtarefas à vista, o botão é para ocultar.
+    expect(screen.queryByRole("button", { name: "Mostrar subtarefas" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Ocultar subtarefas" }));
+    expect(screen.queryByRole("button", { name: "Campanha › Arte" })).toBeNull();
   });
 });
 

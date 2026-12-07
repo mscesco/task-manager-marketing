@@ -4,7 +4,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import CronogramaDeTarefas from "@/components/CronogramaDeTarefas";
 import type { Task } from "@/lib/api";
 import type { Coluna } from "@/lib/coluna";
-import { somarDias } from "@/lib/baseViews";
+import { inicioDaSemana, somarDias } from "@/lib/baseViews";
 import { dataParaTela } from "@/lib/baseTable";
 import { agoraNoWorkspace } from "@/lib/prazo";
 
@@ -83,6 +83,18 @@ describe("CronogramaDeTarefas", () => {
     fireEvent.click(screen.getByRole("button", { name: /^Campanha, / }));
     expect(onAbrir).toHaveBeenCalledWith(t);
     expect(api.updateTask).not.toHaveBeenCalled();
+  });
+
+  it("rolar de lado anda a janela dia a dia; rolar para baixo não", () => {
+    const { container } = montar([]);
+    const inicial = somarDias(inicioDaSemana(HOJE), -7);
+    const area = container.querySelector(".overflow-x-clip")!;
+    expect(screen.getByText(new RegExp(`^${dataParaTela(inicial)} –`))).toBeTruthy();
+    // ~36 px por dia: 108 px de lado = 3 dias.
+    fireEvent.wheel(area, { deltaX: 108, deltaY: 0 });
+    expect(screen.getByText(new RegExp(`^${dataParaTela(somarDias(inicial, 3))} –`))).toBeTruthy();
+    fireEvent.wheel(area, { deltaX: 0, deltaY: 300 });
+    expect(screen.getByText(new RegExp(`^${dataParaTela(somarDias(inicial, 3))} –`))).toBeTruthy();
   });
 
   it("no celular pede uma tela maior", () => {

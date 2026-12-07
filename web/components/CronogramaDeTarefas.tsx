@@ -116,6 +116,27 @@ export default function CronogramaDeTarefas({
   const engolirClique = useRef(false);
 
   useEffect(() => setLarguraDosTitulos(larguraGuardada()), []);
+  // Rolagem de lado (trackpad, ou Shift + roda) anda a janela dia a dia, sem as setas.
+  const sobraDaRolagem = useRef(0);
+  const larguraDoDia = useRef(36);
+  useEffect(() => {
+    const el = area.current;
+    if (!el) return;
+    const rolar = (e: WheelEvent) => {
+      const dx = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.shiftKey ? e.deltaY : 0;
+      if (dx === 0) return;
+      // `passive: false`: sem isso, Shift + roda também rolaria a página.
+      e.preventDefault();
+      sobraDaRolagem.current += dx;
+      const passos = Math.trunc(sobraDaRolagem.current / larguraDoDia.current);
+      if (passos === 0) return;
+      sobraDaRolagem.current -= passos * larguraDoDia.current;
+      setInicio((i) => somarDias(i, passos));
+    };
+    el.addEventListener("wheel", rolar, { passive: false });
+    return () => el.removeEventListener("wheel", rolar);
+    // No celular a linha do tempo não existe; ao voltar para a tela larga, liga de novo.
+  }, [celular]);
   useLayoutEffect(() => {
     const medir = () => {
       const el = quadro.current;
@@ -153,6 +174,7 @@ export default function CronogramaDeTarefas({
 
   // Antes de medir (e no jsdom), a largura de uma tela comum.
   const { dias, w } = janelaQueCabe(larguraUtil || 1000, zoom);
+  larguraDoDia.current = w;
   const colunaPorId = new Map(colunas.map((c) => [c.id, c]));
   const todas = [...tarefas, ...(subtarefas ?? [])];
   const porId = new Map(todas.map((t) => [t.id, t]));
@@ -623,11 +645,10 @@ export default function CronogramaDeTarefas({
         <button
           type="button"
           className="btn mb-3 w-full text-sm max-xl:mb-0 max-xl:w-auto"
-          aria-pressed={subtarefas !== null}
           disabled={carregando}
           onClick={alternarSubtarefas}
         >
-          {carregando ? "Carregando…" : "Mostrar subtarefas"}
+          {carregando ? "Carregando…" : subtarefas !== null ? "Ocultar subtarefas" : "Mostrar subtarefas"}
         </button>
         <h3 className="label mb-1 max-xl:mb-0">Sem data ({semData.length})</h3>
         <ul className="m-0 flex list-none flex-col gap-1 p-0 max-xl:flex-row max-xl:flex-wrap">
