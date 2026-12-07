@@ -326,10 +326,16 @@ export default function Calendario<T extends ItemDoCalendario>({
           <span>borda colorida: perto do prazo ou atrasada</span>
         </p>
       </div>
-      <aside className="w-[220px] shrink-0 max-xl:w-full" aria-label="Sem data">
+      <aside className="flex w-[220px] shrink-0 flex-col max-xl:w-full" aria-label="Sem data">
         {acimaDoSemData}
         <h3 className="label mb-1">Sem data ({semData.length})</h3>
-        <ul className="m-0 flex list-none flex-col gap-1 p-0">{semData.map((i) => cartao(i))}</ul>
+        {/* Ao lado da grade, a lista não dá altura à linha (absoluta): fica do
+            tamanho do calendário e rola sozinha, em vez de esticar a página. */}
+        <div className="relative min-h-0 flex-1">
+          <ul className="m-0 flex list-none flex-col gap-1 p-0 xl:absolute xl:inset-0 xl:overflow-y-auto xl:pr-1">
+            {semData.map((i) => cartao(i))}
+          </ul>
+        </div>
       </aside>
     </div>
   );
