@@ -303,21 +303,20 @@ describe("minhas-tarefas -- fiacao da tela", () => {
   });
 
   // ------------------------------------------------------------------ 1c
-  it("os chips de filtro sao as colunas das minhas tarefas, pelo nome", async () => {
-    montarApi([
-      item({ id: "t1", title: "Em andamento", status: "IN_PROGRESS", column_id: "col-progress" }),
-      item({ id: "t2", title: "Ja concluida", status: "COMPLETED", column_id: "col-done" }),
-      item({ id: "t3", title: "Cancelada", status: "CANCELLED", column_id: "col-cancel" }),
-    ]);
+  it("⚠️ os chips sao as colunas do quadro, na ordem dele, mesmo sem tarefa minha nelas", async () => {
+    // Só uma tarefa, em andamento: Concluído e Cancelado aparecem mesmo assim.
+    montarApi([item({ id: "t1", title: "Em andamento", status: "IN_PROGRESS", column_id: "col-progress" })]);
 
     render(<MinhasTarefasPage />);
     await waitFor(() => {
       expect(screen.getByText("Em andamento")).toBeTruthy();
     });
 
-    for (const nome of ["Em Andamento", "Concluído", "Cancelado"]) {
-      expect(screen.getByRole("button", { name: nome })).toBeTruthy();
-    }
+    const pilulas = screen
+      .getAllByRole("button")
+      .filter((b) => b.hasAttribute("aria-pressed"))
+      .map((b) => b.textContent?.trim());
+    expect(pilulas).toEqual(["Em Andamento", "Concluído", "Cancelado"]);
     // A concluída começa desligada; os significados antigos não são mais pílula.
     expect(screen.getByRole("button", { name: "Concluído" }).getAttribute("aria-pressed")).toBe("false");
     expect(screen.queryByRole("button", { name: "Fazendo" })).toBeNull();

@@ -12,7 +12,7 @@ import {
 import AppShell from "@/components/AppShell";
 import EmptyState from "@/components/EmptyState";
 import PageHeader from "@/components/PageHeader";
-import { ChevronDown, ChevronRight, CornerDownRight, FolderKanban } from "lucide-react";
+import { ChevronRight, CornerDownRight, FolderKanban } from "lucide-react";
 import Avatar from "@/components/Avatar";
 import Badge from "@/components/Badge";
 import { nomeCurto } from "@/lib/people";
@@ -20,6 +20,7 @@ import { agoraNoWorkspace } from "@/lib/prazo";
 import TaskModal from "@/components/TaskModal";
 import TaskDetail from "@/components/TaskDetail";
 import TaskCard from "@/components/TaskCard";
+import MenuDeEscolha from "@/components/MenuDeEscolha";
 import TrocaDeVista from "@/components/TrocaDeVista";
 import CalendarioDeTarefas from "@/components/CalendarioDeTarefas";
 import CronogramaDeTarefas from "@/components/CronogramaDeTarefas";
@@ -529,20 +530,27 @@ function Minhas() {
     [items, mostrarArquivadas]
   );
 
-  // As pílulas: as colunas das minhas tarefas, uma por nome, na ordem do quadro.
+  // As pílulas: as colunas do quadro geral do time, na ordem dele (todas, mesmo sem
+  // tarefa minha), e depois as de outros quadros onde tenho tarefa. Uma por nome.
   const colunasDaLista = useMemo(() => {
-    const porNome = new Map<string, { chave: string; nome: string; cor: string; posicao: number; concluida: boolean }>();
+    type Pilula = { chave: string; nome: string; cor: string; concluida: boolean };
+    const pilula = (c: Coluna): Pilula => ({
+      chave: c.name.trim().toLowerCase(), nome: c.name, cor: c.color, concluida: c.semantic === "DONE",
+    });
+    const porNome = new Map<string, Pilula>();
+    for (const c of [...(colunas ?? [])].sort((a, b) => a.position - b.position)) {
+      const p = pilula(c);
+      if (!porNome.has(p.chave)) porNome.set(p.chave, p);
+    }
+    const deOutros = new Map<string, Pilula>();
     for (const t of itemsBase) {
       const c = posicaoDaTarefa.get(t.id)?.origem.coluna;
       if (!c) continue;
-      const chave = c.name.trim().toLowerCase();
-      const ja = porNome.get(chave);
-      if (!ja || c.position < ja.posicao) {
-        porNome.set(chave, { chave, nome: c.name, cor: c.color, posicao: c.position, concluida: c.semantic === "DONE" });
-      }
+      const p = pilula(c);
+      if (!porNome.has(p.chave) && !deOutros.has(p.chave)) deOutros.set(p.chave, p);
     }
-    return [...porNome.values()].sort((a, b) => a.posicao - b.posicao || a.nome.localeCompare(b.nome, "pt-BR"));
-  }, [itemsBase, posicaoDaTarefa]);
+    return [...porNome.values(), ...[...deOutros.values()].sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"))];
+  }, [colunas, itemsBase, posicaoDaTarefa]);
   const ocultas = useMemo(
     () => colunasOcultas ?? new Set(colunasDaLista.filter((c) => c.concluida).map((c) => c.chave)),
     [colunasOcultas, colunasDaLista],
@@ -845,47 +853,24 @@ function Minhas() {
 
         {/* Um seletor de time por visão: a lista tem "Todos" e vai na URL; o quadro exige um time. */}
         {timesDisponiveis.length > 1 && (
-          // Mesma cara do botão de visualização ao lado: altura, fonte e a seta.
-          <span className="relative inline-flex">
-          <select
-            className="btn appearance-none"
-            aria-label={
-              vista === "lista"
-                ? "Time das minhas tarefas"
-                : "Time do quadro"
-            }
-            style={{ fontSize: 13, padding: "6px 30px 6px 10px", fontWeight: 600, cursor: "pointer" }}
-            value={
-              vista === "lista"
-                ? (timeDaLista ?? ALL_TEAMS)
-                : (timeDoQuadro ?? "")
-            }
-            onChange={(e) => {
+          // O mesmo menu do botão de visualização ao lado (o <select> abria a lista do sistema).
+          <MenuDeEscolha
+            nome={vista === "lista" ? "Time das minhas tarefas" : "Time do quadro"}
+            compacto
+            valor={vista === "lista" ? (timeDaLista ?? ALL_TEAMS) : (timeDoQuadro ?? "")}
+            opcoes={[
+              ...(vista === "lista" ? [{ valor: ALL_TEAMS, rotulo: "Todos os times" }] : []),
+              ...timesDisponiveis.map((t) => ({ valor: t.id, rotulo: t.name })),
+            ]}
+            onChange={(v) => {
               if (vista === "kanban") {
-                setTimeDoQuadro(e.target.value || null);
+                setTimeDoQuadro(v || null);
                 return;
               }
               // Recarga total, como toda navegação do app (ver `AppShell`).
-              window.location.href = withTeam(
-                "/minhas-tarefas",
-                search ?? "",
-                e.target.value,
-              );
+              window.location.href = withTeam("/minhas-tarefas", search ?? "", v);
             }}
-          >
-            {vista === "lista" && <option value={ALL_TEAMS}>Todos os times</option>}
-            {timesDisponiveis.map((t) => (
-              <option key={t.id} value={t.id}>
-                {t.name}
-              </option>
-            ))}
-          </select>
-          <ChevronDown
-            size={14}
-            aria-hidden
-            className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-ink-faint"
           />
-          </span>
         )}
 
         {vista === "lista" && (
