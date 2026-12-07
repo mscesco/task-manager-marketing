@@ -4,10 +4,13 @@ from __future__ import annotations
 
 import uuid
 from datetime import date, datetime, time
+from typing import Literal
+from urllib.parse import urlsplit
 
 from fastapi import APIRouter, Query, Response
 from pydantic import BaseModel
 
+from app.core.config import get_settings
 from app.core.deps import SessionDep
 from app.modules.auth.api.dependencies import TenantContextDep
 from app.modules.tasks.application.dashboard_export import (
@@ -15,6 +18,7 @@ from app.modules.tasks.application.dashboard_export import (
     build_dashboard_xlsx,
 )
 from app.modules.tasks.application.dashboard_service import DashboardService
+from app.modules.tasks.application.task_export import ExportField, build_task_export
 from app.modules.tasks.domain.dashboard import Period
 from app.modules.tasks.infrastructure.task_repository import DashboardItem
 from app.shared.exceptions.base import ValidationError
@@ -217,6 +221,63 @@ async def export_dashboard(
         media_type=XLSX_MEDIA_TYPE,
         headers={"Content-Disposition": f'attachment; filename="{nome}"'},
     )
+
+
+@router.get("/export/tasks", response_class=Response)
+async def export_tasks(
+    _: TenantContextDep,
+    session: SessionDep,
+    fields: list[ExportField] = Query(min_length=1),
+    scope: Literal["open", "period", "panel"] = "open",
+    under_team_id: uuid.UUID | None = None,
+    assignee_id: uuid.UUID | None = None,
+    start: date | None = None,
+    end: date | None = None,
+    date_field: Literal["due", "created", "updated"] = "due",
+    subtasks: bool = True,
+    done: bool = True,
+    comments: Literal["none", "last", "all"] = "none",
+    format: Literal["xlsx", "csv"] = "xlsx",
+    origin: str = "",
+) -> Response:
+    """As tarefas em planilha, com os campos escolhidos (Spec 070).
+
+    Mesma lente e mesma regra do filtro de pessoa de `GET /dashboard`.
+    `origin` e o endereco da tela, para montar o link de cada tarefa.
+    """
+    period = _period(start, end)
+    if scope == "period" and period is None:
+        raise ValidationError("Escolha o periodo.", details={"field": "start"})
+    if ExportField.LINK in fields:
+        origin = _origin(origin)
+    content, nome, media = await build_task_export(
+        session, under_team_id, scope=scope, fields=fields, comments=comments,
+        fmt=format, origin=origin, assignee_id=assignee_id, period=period,
+        date_field=date_field, subtasks=subtasks, done=done,
+    )
+    return Response(
+        content=content,
+        media_type=media,
+        headers={"Content-Disposition": f'attachment; filename="{nome}"'},
+    )
+
+
+def _origin(value: str) -> str:
+    """`http(s)://host[:porta]` sem caminho; com CORS configurado, uma das
+    origens dele -- o link da planilha nao aponta para outro site."""
+    u = urlsplit(value)
+    ok = (
+        u.scheme in ("http", "https")
+        and bool(u.netloc)
+        and u.path in ("", "/")
+        and not u.query
+        and not u.fragment
+    )
+    origin = f"{u.scheme}://{u.netloc}"
+    allowed = [o.rstrip("/") for o in get_settings().cors_origins]
+    if not ok or (allowed and origin not in allowed):
+        raise ValidationError("Endereco do site invalido.", details={"field": "origin"})
+    return origin
 
 
 def _period(start: date | None, end: date | None) -> Period | None:

@@ -10,6 +10,7 @@ from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta
 
 from sqlalchemy import (
+    Date,
     Select,
     Subquery,
     and_,
@@ -19,6 +20,7 @@ from sqlalchemy import (
     func,
     literal_column,
     not_,
+    null,
     or_,
     select,
     text,
@@ -31,6 +33,7 @@ from sqlalchemy.sql.elements import ColumnElement
 from app.core.tenant import TeamNode, require_tenant
 from app.db.models import (
     BoardColumn,
+    Comment,
     Project,
     Task,
     TaskAssignment,
@@ -47,6 +50,7 @@ from app.modules.tasks.domain.archival import TERMINAL_STATUSES
 from app.modules.tasks.domain.board_semantics import TERMINAL_SEMANTICS
 from app.modules.tasks.domain.dashboard import (
     DAYS_AHEAD,
+    TIMEZONE,
     Bucket,
     Period,
     WorkspaceNow,
@@ -111,6 +115,42 @@ class DashboardExportRow:
     due_time: time | None
     assignees: str
     parent_title: str | None
+
+
+@dataclass(frozen=True)
+class TaskExportRow:
+    """Uma tarefa da exportacao personalizada (Spec 070): todos os campos."""
+
+    id: uuid.UUID
+    title: str
+    state: str  # "done" | "on_time" | "overdue" | "no_due"
+    column_name: str
+    priority: str
+    start_date: date | None
+    due_date: date | None
+    due_time: time | None
+    created_at: datetime
+    updated_at: datetime
+    completed_at: datetime | None
+    description: str
+    parent_id: uuid.UUID | None
+    parent_title: str | None
+    project: str | None
+    team: str | None
+    created_by: str | None
+    assignees: str
+    watchers: str
+    last_comment: str | None
+    last_comment_author: str | None
+    last_comment_at: datetime | None
+
+
+@dataclass(frozen=True)
+class TaskExportComment:
+    task_id: uuid.UUID
+    author: str
+    created_at: datetime
+    content: str
 
 
 @dataclass(frozen=True)
@@ -1435,6 +1475,162 @@ class TaskRepository(BaseRepository[Task]):
             )
             for r in rows
         ]
+
+    async def task_export_rows(
+        self,
+        under_team_id: uuid.UUID | None,
+        now: WorkspaceNow,
+        *,
+        scope: str,
+        assignee_id: uuid.UUID | None = None,
+        period: Period | None = None,
+        date_field: str = "due",
+        subtasks: bool = True,
+        done: bool = True,
+        comments: str = "none",
+    ) -> tuple[list[TaskExportRow], list[TaskExportComment]]:
+        """As tarefas da exportacao personalizada (Spec 070), e os comentarios
+        de todas elas quando `comments == "all"`.
+
+        `scope`: "open" (abertas, com qualquer prazo ou sem prazo), "period"
+        (`date_field` dentro de `period`) ou "panel" (as que o painel contou).
+        Parte da consulta-base do painel: mesma lente, mesmo tenant.
+        """
+        tenant = require_tenant()
+        t = self._dashboard_tasks(under_team_id, assignee_id)
+        p = _DashboardPredicates(t, now, period if scope == "panel" else None)
+
+        if scope == "panel":
+            cond = or_(p.counted, p.overdue)
+        elif scope == "period":
+            assert period is not None
+            # Data de criacao/atualizacao e instante: o dia e o de Sao Paulo.
+            local_day = {
+                "created": func.timezone(TIMEZONE.key, Task.created_at).cast(Date),
+                "updated": func.timezone(TIMEZONE.key, Task.updated_at).cast(Date),
+            }
+            day = local_day.get(date_field, t.c.due_date)
+            # Cancelada nunca entra; concluida (arquivada ou nao) so com `done`.
+            keep = or_(p.open, t.c.semantic == ColumnSemantic.DONE) if done else p.open
+            cond = and_(day.between(period.start, period.end), keep)
+        else:
+            cond = p.open
+        if not subtasks:
+            cond = and_(cond, t.c.parent_task_id.is_(None))
+
+        def names_of(link) -> Subquery:
+            return (
+                select(
+                    link.task_id.label("task_id"),
+                    func.string_agg(
+                        User.name, aggregate_order_by(literal_column("', '"), User.name)
+                    ).label("names"),
+                )
+                .join(User, User.id == link.user_id)
+                .where(link.workspace_id == tenant.workspace_id)
+                .group_by(link.task_id)
+                .subquery()
+            )
+
+        assignees = names_of(TaskAssignment)
+        watchers = names_of(TaskWatcher)
+        parent = aliased(Task)
+        project = aliased(Project)
+        creator = aliased(User)
+        author = aliased(User)
+        last = (
+            select(
+                Comment.content.label("content"),
+                author.name.label("author"),
+                Comment.created_at.label("created_at"),
+            )
+            .join(author, author.id == Comment.user_id)
+            .where(
+                Comment.task_id == t.c.id,
+                Comment.workspace_id == tenant.workspace_id,
+                Comment.deleted_at.is_(None),
+            )
+            .order_by(Comment.created_at.desc())
+            .limit(1)
+            .lateral("lc")
+        )
+        state = case(
+            (t.c.semantic == ColumnSemantic.DONE, "done"),
+            (p.overdue_any, "overdue"),
+            (t.c.due_date.is_(None), "no_due"),
+            else_="on_time",
+        )
+        stmt = (
+            select(
+                Task.id, Task.title, state, t.c.column_name, Task.priority,
+                Task.start_date, Task.due_date, Task.due_time,
+                Task.created_at, Task.updated_at, Task.completed_at, Task.description,
+                Task.parent_task_id, parent.title, project.title, Team.name,
+                creator.name,
+                func.coalesce(assignees.c.names, ""),
+                func.coalesce(watchers.c.names, ""),
+                *(
+                    (last.c.content, last.c.author, last.c.created_at)
+                    if comments == "last"
+                    else (null(), null(), null())
+                ),
+            )
+            .select_from(t)
+            .join(Task, Task.id == t.c.id)
+            .outerjoin(
+                parent, and_(parent.id == Task.parent_task_id, parent.deleted_at.is_(None))
+            )
+            # Subtarefa sem projeto: o da tarefa principal.
+            .outerjoin(
+                project,
+                and_(
+                    project.id == func.coalesce(Task.project_id, parent.project_id),
+                    project.workspace_id == tenant.workspace_id,
+                ),
+            )
+            .outerjoin(Team, Team.id == Task.team_id)
+            .outerjoin(creator, creator.id == Task.created_by)
+            .outerjoin(assignees, assignees.c.task_id == Task.id)
+            .outerjoin(watchers, watchers.c.task_id == Task.id)
+            .where(cond)
+            .order_by(
+                Task.due_date.asc().nulls_last(), Task.due_time.asc().nulls_last(), Task.title
+            )
+        )
+        if comments == "last":
+            stmt = stmt.outerjoin(last, true())
+        rows = [
+            TaskExportRow(
+                id=r[0], title=r[1], state=r[2], column_name=r[3],
+                priority=str(getattr(r[4], "value", r[4])),
+                start_date=r[5], due_date=r[6], due_time=r[7],
+                created_at=r[8], updated_at=r[9], completed_at=r[10], description=r[11],
+                parent_id=r[12], parent_title=r[13], project=r[14], team=r[15],
+                created_by=r[16], assignees=r[17], watchers=r[18],
+                last_comment=r[19], last_comment_author=r[20], last_comment_at=r[21],
+            )
+            for r in (await self.session.execute(stmt)).all()
+        ]
+
+        all_comments: list[TaskExportComment] = []
+        if comments == "all" and rows:
+            ids = select(t.c.id).where(cond)
+            all_comments = [
+                TaskExportComment(task_id=r[0], author=r[1], created_at=r[2], content=r[3])
+                for r in (
+                    await self.session.execute(
+                        select(Comment.task_id, User.name, Comment.created_at, Comment.content)
+                        .join(User, User.id == Comment.user_id)
+                        .where(
+                            Comment.task_id.in_(ids),
+                            Comment.workspace_id == tenant.workspace_id,
+                            Comment.deleted_at.is_(None),
+                        )
+                        .order_by(Comment.task_id, Comment.created_at)
+                    )
+                ).all()
+            ]
+        return rows, all_comments
 
     async def _bucket_counts(
         self, t: Subquery, p: _DashboardPredicates, buckets: list[Bucket]
