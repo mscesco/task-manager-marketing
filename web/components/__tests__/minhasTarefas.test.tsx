@@ -352,6 +352,39 @@ describe("minhas-tarefas -- fiacao da tela", () => {
     expect(screen.getByRole("button", { name: "Em Andamento" }).getAttribute("aria-pressed")).toBe("false");
   });
 
+  it("⚠️ Mostrar: abre com designadas e seguidas, marca várias e guarda a escolha", async () => {
+    const tarefas = [
+      item({ id: "t1", title: "Sou responsavel", relations: ["assignee"] }),
+      item({ id: "t2", title: "Que eu criei", relations: ["creator"] }),
+      item({ id: "t3", title: "Que eu sigo", relations: ["watcher"] }),
+    ];
+    montarApi(tarefas);
+    render(<MinhasTarefasPage />);
+    await waitFor(() => {
+      expect(screen.getByText("Sou responsavel")).toBeTruthy();
+    });
+    expect(screen.getByText("Que eu sigo")).toBeTruthy();
+    expect(screen.queryByText("Que eu criei")).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "Mostrar: Responsável, Sigo" }));
+    fireEvent.click(screen.getByRole("menuitemcheckbox", { name: "Que criei" }));
+    fireEvent.click(screen.getByRole("menuitemcheckbox", { name: "Designadas a mim" }));
+    await waitFor(() => {
+      expect(screen.getByText("Que eu criei")).toBeTruthy();
+    });
+    expect(screen.queryByText("Sou responsavel")).toBeNull();
+
+    // Sair e voltar: a escolha continua.
+    cleanup();
+    montarApi(tarefas);
+    render(<MinhasTarefasPage />);
+    await waitFor(() => {
+      expect(screen.getByText("Que eu criei")).toBeTruthy();
+    });
+    expect(screen.queryByText("Sou responsavel")).toBeNull();
+    expect(screen.getByRole("button", { name: "Mostrar: Criei, Sigo" })).toBeTruthy();
+  });
+
   // ------------------------------------------------------------------ 2
   it("abre escondendo as CONCLUIDAS, e so elas", async () => {
     // ⚠️ Afirma os DOIS lados: a concluida some E as outras ficam. Um teste

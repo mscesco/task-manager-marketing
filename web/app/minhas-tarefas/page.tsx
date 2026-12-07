@@ -20,7 +20,7 @@ import { agoraNoWorkspace } from "@/lib/prazo";
 import TaskModal from "@/components/TaskModal";
 import TaskDetail from "@/components/TaskDetail";
 import TaskCard from "@/components/TaskCard";
-import MenuDeEscolha from "@/components/MenuDeEscolha";
+import MenuDeEscolha, { MenuDeVarias } from "@/components/MenuDeEscolha";
 import TrocaDeVista from "@/components/TrocaDeVista";
 import CalendarioDeTarefas from "@/components/CalendarioDeTarefas";
 import CronogramaDeTarefas from "@/components/CronogramaDeTarefas";
@@ -72,14 +72,26 @@ const RELATION_LABEL: Record<string, string> = {
   watcher: "Sigo",
 };
 
-// Opcoes do seletor de relacao. "todas" = sem filtro de relacao.
-const RELACOES = [
-  { key: "todas", label: "Todas" },
-  { key: "creator", label: "Que criei" },
-  { key: "assignee", label: "Designadas a mim" },
-  // "Todas" também inclui as tarefas que a pessoa segue.
-  { key: "watcher", label: "Que sigo" },
-] as const;
+// O "Mostrar": quais relações com a tarefa entram (várias). Padrão: designadas e seguidas.
+type Relacao = "assignee" | "creator" | "watcher";
+const RELACOES: { valor: Relacao; rotulo: string; curto: string }[] = [
+  { valor: "assignee", rotulo: "Designadas a mim", curto: "Responsável" },
+  { valor: "creator", rotulo: "Que criei", curto: "Criei" },
+  { valor: "watcher", rotulo: "Que sigo", curto: "Sigo" },
+];
+const RELACOES_PADRAO: ReadonlySet<Relacao> = new Set<Relacao>(["assignee", "watcher"]);
+const CHAVE_DAS_RELACOES = "tm_minhas_relacoes";
+
+function relacoesGuardadas(): Set<Relacao> | null {
+  try {
+    const lista: unknown = JSON.parse(localStorage.getItem(CHAVE_DAS_RELACOES) ?? "null");
+    if (!Array.isArray(lista)) return null;
+    const validas = lista.filter((x): x is Relacao => RELACOES.some((r) => r.valor === x));
+    return validas.length > 0 ? new Set(validas) : null;
+  } catch {
+    return null;
+  }
+}
 
 
 // Rotulo legivel do cabecalho de grupo (ex.: "Sexta-feira, 22 de agosto").
@@ -135,7 +147,7 @@ function Minhas() {
   const [colunas, setColunas] = useState<Coluna[] | null>(null);
 
   // Filtros (client-side, sobre a lista ja carregada). Comecam "tudo visivel".
-  const [relFiltro, setRelFiltro] = useState<string>("todas");
+  const [relacoes, setRelacoes] = useState<ReadonlySet<Relacao>>(RELACOES_PADRAO);
   // Filtro da lista pelas colunas, pelo NOME (minúsculo): quadros diferentes com
   // "Backlog" viram uma pílula só. Guarda as escondidas, para coluna nova aparecer.
   // `null` = nada guardado: vale o padrão (as concluídas escondidas).
@@ -473,7 +485,18 @@ function Minhas() {
 
   // --- filtros ---
   // Lido depois de montar: no servidor não há `localStorage`.
-  useEffect(() => setColunasOcultas(ocultasGuardadas()), []);
+  useEffect(() => {
+    setColunasOcultas(ocultasGuardadas());
+    setRelacoes(relacoesGuardadas() ?? RELACOES_PADRAO);
+  }, []);
+  function mudarRelacoes(proximas: Set<Relacao>) {
+    setRelacoes(proximas);
+    try {
+      localStorage.setItem(CHAVE_DAS_RELACOES, JSON.stringify([...proximas]));
+    } catch {
+      // Sem armazenamento: a escolha só não fica guardada.
+    }
+  }
   function mudarOcultas(proximas: Set<string>) {
     setColunasOcultas(proximas);
     guardarOcultas(proximas);
@@ -491,7 +514,12 @@ function Minhas() {
     mudarOcultas(new Set(colunasDaLista.map((c) => c.chave)));
   }
   function limparTudo() {
-    setRelFiltro("todas");
+    setRelacoes(RELACOES_PADRAO);
+    try {
+      localStorage.removeItem(CHAVE_DAS_RELACOES);
+    } catch {
+      // idem
+    }
     // Volta ao padrão da tela (concluídas escondidas), não a "tudo ligado".
     setColunasOcultas(null);
     guardarOcultas(null);
@@ -562,12 +590,12 @@ function Minhas() {
       // Sem origem conhecida (quadro fora do alcance), passa.
       const origem = posicaoDaTarefa.get(t.id)?.origem.coluna;
       const okStatus = origem === undefined || !ocultas.has(origem.name.trim().toLowerCase());
-      const okRel = relFiltro === "todas" || t.relations.includes(relFiltro);
+      const okRel = t.relations.some((r) => relacoes.has(r as Relacao));
       const okBusca =
         buscaNorm === "" || normalizarBusca(t.title).includes(buscaNorm);
       return okStatus && okRel && okBusca;
     });
-  }, [itemsBase, ocultas, relFiltro, buscaNorm, posicaoDaTarefa]);
+  }, [itemsBase, ocultas, relacoes, buscaNorm, posicaoDaTarefa]);
 
   // Agrupa a lista filtrada por data de entrega (string "YYYY-MM-DD" já ordena);
   // sem prazo por último.
@@ -596,10 +624,10 @@ function Minhas() {
   const porRelacao = useMemo(() => {
     return itemsBase.filter(
       (t) =>
-        (relFiltro === "todas" || t.relations.includes(relFiltro)) &&
+        t.relations.some((r) => relacoes.has(r as Relacao)) &&
         (buscaNorm === "" || normalizarBusca(t.title).includes(buscaNorm))
     );
-  }, [itemsBase, relFiltro, buscaNorm]);
+  }, [itemsBase, relacoes, buscaNorm]);
 
   // Agrupa por coluna; `foraDaColuna` conta o que não coube em nenhuma.
   const { porColuna, foraDaColuna } = useMemo(() => {
@@ -802,22 +830,21 @@ function Minhas() {
           marginBottom: 18,
         }}
       >
-        <label style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
-          <span className="muted" style={{ fontSize: 12 }}>Mostrar</span>
-          <select
-            value={relFiltro}
-            onChange={(e) => setRelFiltro(e.target.value)}
-            style={{
-              fontSize: 13, padding: "6px 28px 6px 10px",
-              borderRadius: "var(--radius)", border: "1px solid var(--border)",
-              background: "var(--surface)", color: "var(--text)", cursor: "pointer",
-            }}
-          >
-            {RELACOES.map((r) => (
-              <option key={r.key} value={r.key}>{r.label}</option>
-            ))}
-          </select>
-        </label>
+        <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+          <span className="muted" aria-hidden style={{ fontSize: 12 }}>Mostrar</span>
+          <MenuDeVarias
+            nome="Mostrar"
+            compacto
+            opcoes={RELACOES}
+            valores={relacoes}
+            onChange={mudarRelacoes}
+            resumo={
+              relacoes.size === RELACOES.length
+                ? "Todas"
+                : RELACOES.filter((r) => relacoes.has(r.valor)).map((r) => r.curto).join(", ")
+            }
+          />
+        </span>
 
         {/* Busca. */}
         <input
