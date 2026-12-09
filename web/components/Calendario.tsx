@@ -24,11 +24,12 @@ import { useFaixaDeTela } from "@/lib/useFaixaDeTela";
 
 const DIAS = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
 // Medidas para encher a altura da tela: o cabeçalho dos dias, a legenda e a margem
-// de baixo; no mês, a linha mínima (o número do dia e um cartão), o respiro da
-// célula (padding e borda) e a linha do "+N".
+// de baixo; no mês, a linha mínima (o número do dia e o "+N": em tela baixa o
+// dia mostra só o "+N", mas o calendário não passa da tela), o respiro da célula
+// (padding e borda) e a linha do "+N".
 const CABECALHO = 22;
 const RODAPE = 48;
-const LINHA_MINIMA = 96;
+const LINHA_MINIMA = 60;
 const RESPIRO_DA_CELULA = 13;
 const LINHA_DO_MAIS = 20;
 type Modo = "mes" | "semana";
