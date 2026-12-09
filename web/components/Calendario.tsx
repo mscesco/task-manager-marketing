@@ -24,12 +24,13 @@ import { useFaixaDeTela } from "@/lib/useFaixaDeTela";
 
 const DIAS = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
 // Medidas para encher a altura da tela: o cabeçalho dos dias, a legenda e a margem
-// de baixo; no mês, a linha mínima (3 cartões) e o que cada cartão ocupa.
+// de baixo; no mês, a linha mínima (o número do dia e um cartão), o respiro da
+// célula (padding e borda) e a linha do "+N".
 const CABECALHO = 22;
 const RODAPE = 48;
-const LINHA_MINIMA = 144;
-const ALTURA_DO_CARTAO = 48;
-const MIOLO_DA_CELULA = 54;
+const LINHA_MINIMA = 96;
+const RESPIRO_DA_CELULA = 13;
+const LINHA_DO_MAIS = 20;
 type Modo = "mes" | "semana";
 
 export default function Calendario<T extends ItemDoCalendario>({
@@ -91,8 +92,7 @@ export default function Calendario<T extends ItemDoCalendario>({
   // Semana: a coluna vai até o fim da tela. Mês: as linhas dividem a altura, sem
   // ficar menores que 3 cartões (tela baixa rola um pouco, como antes).
   const alturaDaSemana = Math.max(320, alturaUtil ?? 520);
-  const alturaDaLinha = Math.max(LINHA_MINIMA, (alturaUtil ?? 0) / semanas.length);
-  const cartoesPorDia = Math.max(LIMITE_POR_DIA, Math.floor((alturaDaLinha - MIOLO_DA_CELULA) / ALTURA_DO_CARTAO));
+  const alturaDaLinha = Math.max(LINHA_MINIMA, Math.floor((alturaUtil ?? 0) / semanas.length));
   const curto = (dia: string) => `${dia.slice(8)}/${dia.slice(5, 7)}`;
   const porId = new Map(itens.map((i) => [i.id, i]));
 
@@ -162,12 +162,9 @@ export default function Calendario<T extends ItemDoCalendario>({
 
   const celula = (dia: string, doMes: boolean) => {
     const doDia = porDia.get(dia) ?? [];
-    // Só o mês tem limite: na semana a coluna é alta e rola.
-    const cabem = modo === "mes" && !celular ? cartoesPorDia : doDia.length;
-    return (
-      <>
+    const numero = (
         <span
-          className={`inline-flex items-center text-xs ${
+          className={`inline-flex items-center self-start text-xs ${
             dia === hoje
               ? "rounded-full bg-accent px-1.5 font-bold text-white"
               : doMes
@@ -178,12 +175,26 @@ export default function Calendario<T extends ItemDoCalendario>({
         >
           {modo === "semana" ? `${DIAS[semanas[0].indexOf(dia)]} ${rotuloDoDia(dia)}` : rotuloDoDia(dia)}
         </span>
-        <ul className="m-0 mt-1 flex list-none flex-col gap-1 p-0">{doDia.slice(0, cabem).map((i) => cartao(i))}</ul>
-        {doDia.length > cabem && (
-          <MaisDoDia dia={dia} quantos={doDia.length - cabem}>
-            <ul className="m-0 flex list-none flex-col gap-1 p-0">{doDia.map((i) => cartao(i))}</ul>
-          </MaisDoDia>
-        )}
+    );
+    const mais = (quantos: number) => (
+      <MaisDoDia dia={dia} quantos={quantos}>
+        <ul className="m-0 flex list-none flex-col gap-1 p-0">{doDia.map((i) => cartao(i))}</ul>
+      </MaisDoDia>
+    );
+    // No mês a célula tem altura fixa: entram os cartões que CABEM (medidos), o
+    // resto vai para o "+N". Na semana e no celular a coluna rola e entram todos.
+    if (modo === "mes" && !celular) {
+      return (
+        <div className="flex flex-col overflow-hidden" style={{ height: alturaDaLinha - RESPIRO_DA_CELULA }}>
+          {numero}
+          <CartoesQueCabem itens={doDia} cartao={cartao} mais={mais} />
+        </div>
+      );
+    }
+    return (
+      <>
+        {numero}
+        <ul className="m-0 mt-1 flex list-none flex-col gap-1 p-0">{doDia.map((i) => cartao(i))}</ul>
       </>
     );
   };
@@ -341,6 +352,60 @@ export default function Calendario<T extends ItemDoCalendario>({
   );
 }
 
+/**
+ * Os cartões de um dia do mês que cabem na altura da célula. Mede com todos na
+ * tela (antes de pintar) e corta no último que cabe inteiro, guardando a linha do
+ * "+N". Sem layout para medir (testes), fica o limite fixo de `LIMITE_POR_DIA`.
+ */
+function CartoesQueCabem<T extends { id: string }>({
+  itens,
+  cartao,
+  mais,
+}: {
+  itens: readonly T[];
+  cartao: (item: T) => ReactNode;
+  mais: (quantos: number) => ReactNode;
+}) {
+  const lista = useRef<HTMLUListElement>(null);
+  const [medida, setMedida] = useState<{ chave: string; cabem: number } | null>(null);
+  const [altura, setAltura] = useState(0);
+  const chave = `${itens.map((i) => i.id).join(",")}|${altura}`;
+  const medindo = medida?.chave !== chave;
+  // A célula muda de altura quando a janela muda: mede de novo.
+  useLayoutEffect(() => {
+    const ul = lista.current;
+    if (!ul || typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(() => setAltura(ul.parentElement?.clientHeight ?? 0));
+    ro.observe(ul.parentElement ?? ul);
+    return () => ro.disconnect();
+  }, []);
+  useLayoutEffect(() => {
+    if (!medindo) return;
+    const ul = lista.current;
+    if (!ul) return;
+    const limite = ul.clientHeight;
+    if (limite === 0) {
+      setMedida({ chave, cabem: Math.min(itens.length, LIMITE_POR_DIA) });
+      return;
+    }
+    const filhos = Array.from(ul.children) as HTMLElement[];
+    const fim = (f: HTMLElement) => f.offsetTop + f.offsetHeight;
+    let cabem = filhos.findIndex((f) => fim(f) > limite);
+    if (cabem === -1) cabem = filhos.length;
+    else while (cabem > 0 && fim(filhos[cabem - 1]) > limite - LINHA_DO_MAIS) cabem--;
+    setMedida({ chave, cabem });
+  });
+  const cabem = medindo ? itens.length : medida.cabem;
+  return (
+    <>
+      <ul ref={lista} className="relative m-0 mt-1 flex min-h-0 flex-1 list-none flex-col gap-1 overflow-hidden p-0">
+        {itens.slice(0, cabem).map((i) => cartao(i))}
+      </ul>
+      {!medindo && cabem < itens.length && mais(itens.length - cabem)}
+    </>
+  );
+}
+
 /** "+N mais": abre a lista inteira do dia num painel ancorado. */
 function MaisDoDia({ dia, quantos, children }: { dia: string; quantos: number; children: ReactNode }) {
   const [aberto, setAberto] = useState(false);
@@ -350,7 +415,7 @@ function MaisDoDia({ dia, quantos, children }: { dia: string; quantos: number; c
       <button
         ref={painel.anchorRef}
         type="button"
-        className="mt-1 cursor-pointer border-none bg-transparent p-0 text-xs font-semibold text-accent hover:underline"
+        className="mt-1 cursor-pointer self-start border-none bg-transparent p-0 text-left text-xs font-semibold text-accent hover:underline"
         aria-expanded={aberto}
         aria-label={`Mais ${quantos} ${quantos === 1 ? "tarefa" : "tarefas"}`}
         onClick={() => setAberto((a) => !a)}
