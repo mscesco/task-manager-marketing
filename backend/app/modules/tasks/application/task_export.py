@@ -46,6 +46,7 @@ _STATE = {
     "on_time": "No prazo",
     "overdue": "Atrasada",
     "no_due": "Sem prazo",
+    "blocked": "Bloqueada",
 }
 
 

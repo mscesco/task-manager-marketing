@@ -54,7 +54,7 @@ Caixas de seleção em grupos, todas marcadas no primeiro uso:
 | Grupo | Campos |
 |---|---|
 | Identificação | ID da tarefa, link, título, ID da tarefa principal, título da tarefa principal, projeto, time |
-| Situação | estado (no prazo / atrasada / concluída), coluna, prioridade |
+| Situação | estado (no prazo / atrasada / concluída / sem prazo / bloqueada: aberta em coluna sem aviso de prazo, que não corre), coluna, prioridade |
 | Datas | início, prazo, hora, criação, última atualização, conclusão |
 | Pessoas | responsáveis, seguidores, quem criou |
 | Conteúdo | descrição; comentários: **nenhum / o último / todos** |

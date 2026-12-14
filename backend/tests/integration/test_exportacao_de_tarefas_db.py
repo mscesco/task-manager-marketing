@@ -56,8 +56,8 @@ async def test_todas_em_aberto_entram_com_qualquer_prazo_ou_sem_prazo(db) -> Non
     assert set(linhas) == {"t1", "t2", "t3", "t10", "t7", "t8", "t9", sem_prazo.title}
     assert linhas["sem prazo"] == "Sem prazo"
     assert linhas["t1"] == "Atrasada"
-    # a coluna Bloqueado nao avisa de prazo, mas a tarefa vencida esta atrasada
-    assert linhas["t7"] == "Atrasada"
+    # coluna sem aviso de prazo: parada, nao atrasada, mesmo vencida
+    assert linhas["t7"] == "Bloqueada"
 
 
 async def test_sem_subtarefas_sai_so_a_tarefa_principal(db) -> None:

@@ -123,7 +123,7 @@ class TaskExportRow:
 
     id: uuid.UUID
     title: str
-    state: str  # "done" | "on_time" | "overdue" | "no_due"
+    state: str  # "done" | "on_time" | "overdue" | "no_due" | "blocked"
     column_name: str
     priority: str
     start_date: date | None
@@ -1554,23 +1554,12 @@ class TaskRepository(BaseRepository[Task]):
             .limit(1)
             .lateral("lc")
         )
-        # Atraso pelo prazo, em qualquer coluna aberta: o aviso desligado (ex.:
-        # Bloqueado) cala o selo no quadro, mas a tarefa continua vencida.
-        past_due = and_(
-            p.open,
-            t.c.due_date.is_not(None),
-            or_(
-                t.c.due_date < now.today,
-                and_(
-                    t.c.due_date == now.today,
-                    t.c.due_time.is_not(None),
-                    t.c.due_time < now.minute,
-                ),
-            ),
-        )
+        # Aberta em coluna sem aviso de prazo (ex.: Bloqueado): parada, pode
+        # voltar; o prazo nao corre, como no painel.
         state = case(
             (t.c.semantic == ColumnSemantic.DONE, "done"),
-            (past_due, "overdue"),
+            (and_(p.open, not_(p.charges_deadline)), "blocked"),
+            (p.overdue_any, "overdue"),
             (t.c.due_date.is_(None), "no_due"),
             else_="on_time",
         )
