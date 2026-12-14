@@ -186,7 +186,7 @@ export default function Calendario<T extends ItemDoCalendario>({
     // resto vai para o "+N". Na semana e no celular a coluna rola e entram todos.
     if (modo === "mes" && !celular) {
       return (
-        <div className="flex flex-col overflow-hidden" style={{ height: alturaDaLinha - RESPIRO_DA_CELULA }}>
+        <div className="inset-focus flex flex-col overflow-hidden" style={{ height: alturaDaLinha - RESPIRO_DA_CELULA }}>
           {numero}
           <CartoesQueCabem itens={doDia} cartao={cartao} mais={mais} />
         </div>
@@ -344,7 +344,7 @@ export default function Calendario<T extends ItemDoCalendario>({
         {/* Ao lado da grade, a lista não dá altura à linha (absoluta): fica do
             tamanho do calendário e rola sozinha, em vez de esticar a página. */}
         <div className="relative min-h-0 flex-1">
-          <ul className="m-0 flex list-none flex-col gap-1 p-0 xl:absolute xl:inset-0 xl:overflow-y-auto xl:pr-1">
+          <ul className="inset-focus m-0 flex list-none flex-col gap-1 p-0 xl:absolute xl:inset-0 xl:overflow-y-auto xl:pr-1">
             {semData.map((i) => cartao(i))}
           </ul>
         </div>
@@ -369,16 +369,25 @@ function CartoesQueCabem<T extends { id: string }>({
 }) {
   const lista = useRef<HTMLUListElement>(null);
   const [medida, setMedida] = useState<{ chave: string; cabem: number } | null>(null);
-  const [altura, setAltura] = useState(0);
-  const chave = `${itens.map((i) => i.id).join(",")}|${altura}`;
+  const [tamanho, setTamanho] = useState("");
+  const [fontes, setFontes] = useState(0);
+  // Mede de novo quando muda o que decide a altura dos cartões: as tarefas (e o
+  // que elas mostram), a largura e a altura da célula, e a fonte que carregou.
+  const chave = `${JSON.stringify(itens)}|${tamanho}|${fontes}`;
   const medindo = medida?.chave !== chave;
-  // A célula muda de altura quando a janela muda: mede de novo.
   useLayoutEffect(() => {
-    const ul = lista.current;
-    if (!ul || typeof ResizeObserver === "undefined") return;
-    const ro = new ResizeObserver(() => setAltura(ul.parentElement?.clientHeight ?? 0));
-    ro.observe(ul.parentElement ?? ul);
+    const celula = lista.current?.parentElement;
+    if (!celula || typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(() => setTamanho(`${celula.clientWidth}x${celula.clientHeight}`));
+    ro.observe(celula);
     return () => ro.disconnect();
+  }, []);
+  useEffect(() => {
+    const fs = typeof document === "undefined" ? undefined : document.fonts;
+    if (!fs) return;
+    const recontar = () => setFontes((n) => n + 1);
+    fs.addEventListener("loadingdone", recontar);
+    return () => fs.removeEventListener("loadingdone", recontar);
   }, []);
   useLayoutEffect(() => {
     if (!medindo) return;
