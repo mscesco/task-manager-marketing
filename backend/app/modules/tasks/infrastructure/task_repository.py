@@ -1554,9 +1554,23 @@ class TaskRepository(BaseRepository[Task]):
             .limit(1)
             .lateral("lc")
         )
+        # Atraso pelo prazo, em qualquer coluna aberta: o aviso desligado (ex.:
+        # Bloqueado) cala o selo no quadro, mas a tarefa continua vencida.
+        past_due = and_(
+            p.open,
+            t.c.due_date.is_not(None),
+            or_(
+                t.c.due_date < now.today,
+                and_(
+                    t.c.due_date == now.today,
+                    t.c.due_time.is_not(None),
+                    t.c.due_time < now.minute,
+                ),
+            ),
+        )
         state = case(
             (t.c.semantic == ColumnSemantic.DONE, "done"),
-            (p.overdue_any, "overdue"),
+            (past_due, "overdue"),
             (t.c.due_date.is_(None), "no_due"),
             else_="on_time",
         )
@@ -1614,7 +1628,8 @@ class TaskRepository(BaseRepository[Task]):
 
         all_comments: list[TaskExportComment] = []
         if comments == "all" and rows:
-            ids = select(t.c.id).where(cond)
+            # Mesmo FROM da consulta principal: `cond` pode citar `Task`.
+            ids = select(t.c.id).select_from(t).join(Task, Task.id == t.c.id).where(cond)
             all_comments = [
                 TaskExportComment(task_id=r[0], author=r[1], created_at=r[2], content=r[3])
                 for r in (

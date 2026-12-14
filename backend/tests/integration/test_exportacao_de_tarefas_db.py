@@ -56,6 +56,8 @@ async def test_todas_em_aberto_entram_com_qualquer_prazo_ou_sem_prazo(db) -> Non
     assert set(linhas) == {"t1", "t2", "t3", "t10", "t7", "t8", "t9", sem_prazo.title}
     assert linhas["sem prazo"] == "Sem prazo"
     assert linhas["t1"] == "Atrasada"
+    # a coluna Bloqueado nao avisa de prazo, mas a tarefa vencida esta atrasada
+    assert linhas["t7"] == "Atrasada"
 
 
 async def test_sem_subtarefas_sai_so_a_tarefa_principal(db) -> None:
@@ -161,6 +163,16 @@ async def test_por_periodo_da_criacao_inclui_concluidas_e_respeita_a_caixa(db) -
     assert {lin["Tarefa"] for lin in _linhas(await _get(db, m, "ger", base))} == {"t1", "t4"}
     so_abertas = await _get(db, m, "ger", f"{base}&done=false")
     assert {lin["Tarefa"] for lin in _linhas(so_abertas)} == {"t1"}
+
+    # Todos os comentarios: so os das tarefas do periodo
+    for titulo in ("t1", "t2"):
+        db.add(Comment(
+            id=uuid.uuid4(), workspace_id=m["ws"], task_id=(await _task(db, titulo)).id,
+            user_id=m["ger"], content=f"sobre {titulo}",
+        ))
+    await db.flush()
+    r = await _get(db, m, "ger", f"{base}&comments=all")
+    assert [c["Comentário"] for c in _linhas(r, "Comentários")] == ["sobre t1"]
 
 
 async def test_filtro_de_pessoa_e_de_quem_ve_a_carga(db) -> None:
