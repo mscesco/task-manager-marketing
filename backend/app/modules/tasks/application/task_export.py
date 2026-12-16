@@ -180,7 +180,7 @@ async def build_task_export(
     chosen = [f for f in ExportField if f in set(fields)]
     nome = f"tarefas-{_slug(time_nome)}-{now.today.isoformat()}"
     if fmt == "csv":
-        content = _csv(chosen, rows, all_comments, comments, origin)
+        content = await asyncio.to_thread(_csv, chosen, rows, all_comments, comments, origin)
         return content, f"{nome}.csv", CSV_MEDIA_TYPE
     content = await asyncio.to_thread(_xlsx, chosen, rows, all_comments, comments, origin)
     return content, f"{nome}.xlsx", XLSX_MEDIA_TYPE

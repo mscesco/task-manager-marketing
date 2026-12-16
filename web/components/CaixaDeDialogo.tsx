@@ -9,6 +9,7 @@ import type { ReactNode, Ref } from "react";
 
 export default function CaixaDeDialogo({
   ariaLabel,
+  ariaDescribedBy,
   largura,
   caixaRef,
   onEsc,
@@ -19,6 +20,8 @@ export default function CaixaDeDialogo({
   children,
 }: {
   ariaLabel: string;
+  /** Id do texto que o leitor de tela lê depois do título. */
+  ariaDescribedBy?: string;
   /** Largura da caixa em px (encolhe na tela estreita). */
   largura: number;
   caixaRef?: Ref<HTMLDivElement>;
@@ -38,7 +41,12 @@ export default function CaixaDeDialogo({
         respiroNoTopo === "12vh" ? "pt-[12vh]" : "pt-[8vh]"
       } ${acimaDeModal ? "z-[60]" : "z-50"}`}
       onMouseDown={(e) => {
-        if (onFundo && e.target === e.currentTarget) onFundo();
+        if (onFundo && e.target === e.currentTarget) {
+          // Sem isto o navegador tira o foco depois, e a confirmação que o
+          // `onFundo` abre fica sem foco (Esc e Tab param de funcionar).
+          e.preventDefault();
+          onFundo();
+        }
       }}
     >
       <div
@@ -47,6 +55,7 @@ export default function CaixaDeDialogo({
         role="dialog"
         aria-modal="true"
         aria-label={ariaLabel}
+        aria-describedby={ariaDescribedBy}
         tabIndex={-1}
         onMouseDown={isolarCliques ? (e) => e.stopPropagation() : undefined}
         onKeyDown={(e) => {

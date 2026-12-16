@@ -452,8 +452,11 @@ export default function TaskDetail({
     if (!task || modo !== "modal") return;
     function onKey(e: KeyboardEvent) {
       // `defaultPrevented`: um elemento de dentro (lista de @menção, menu,
-      // campo de subtarefa) já usou este Esc.
-      if (e.key === "Escape" && !e.defaultPrevented) fecharSuave();
+      // campo de subtarefa) já usou este Esc. Num diálogo aberto por cima (o
+      // Duplicar), o Esc é dele: este listener roda antes e fecharia o detalhe.
+      if (e.key !== "Escape" || e.defaultPrevented) return;
+      if (e.target instanceof Element && e.target.closest('[aria-modal="true"]')) return;
+      fecharSuave();
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);

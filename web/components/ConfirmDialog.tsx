@@ -5,7 +5,7 @@
 // Esc e Cancelar respondem `false`. O foco começa no Cancelar (o destrutivo não
 // é o padrão), fica preso nos dois botões e volta para onde estava ao fechar.
 
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
 
 import CaixaDeDialogo from "@/components/CaixaDeDialogo";
 
@@ -53,6 +53,7 @@ function ConfirmDialog({
 }: ConfirmOptions & { onAnswer: (ok: boolean) => void }) {
   const cancelRef = useRef<HTMLButtonElement>(null);
   const confirmRef = useRef<HTMLButtonElement>(null);
+  const bodyId = useId();
 
   useEffect(() => {
     const before = document.activeElement as HTMLElement | null;
@@ -63,7 +64,12 @@ function ConfirmDialog({
   const paragraphs = body === undefined ? [] : Array.isArray(body) ? body : [body];
 
   return (
-    <CaixaDeDialogo ariaLabel={title} largura={440} onEsc={() => onAnswer(false)}>
+    <CaixaDeDialogo
+      ariaLabel={title}
+      ariaDescribedBy={paragraphs.length > 0 ? bodyId : undefined}
+      largura={440}
+      onEsc={() => onAnswer(false)}
+    >
       <div
         onKeyDown={(e) => {
           // O Esc é desta caixa: quem escuta na `window` (a janela de baixo) ignora.
@@ -78,11 +84,13 @@ function ConfirmDialog({
         }}
       >
         <h2 className="mb-2 mt-0 text-lg">{title}</h2>
-        {paragraphs.map((p) => (
-          <p key={p} className="muted mb-2 mt-0 text-sm">
-            {p}
-          </p>
-        ))}
+        <div id={bodyId}>
+          {paragraphs.map((p) => (
+            <p key={p} className="muted mb-2 mt-0 text-sm">
+              {p}
+            </p>
+          ))}
+        </div>
         <div className="mt-5 flex justify-end gap-2">
           <button ref={cancelRef} type="button" className="btn btn-ghost" onClick={() => onAnswer(false)}>
             Cancelar

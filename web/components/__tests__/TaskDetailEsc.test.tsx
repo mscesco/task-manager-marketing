@@ -174,4 +174,23 @@ describe("Esc no detalhe da tarefa", () => {
       vi.useRealTimers();
     }
   });
+
+  it("⚠️ Esc num diálogo aberto por cima (o Duplicar) NÃO fecha o detalhe", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const por_cima = document.createElement("div");
+    por_cima.setAttribute("aria-modal", "true");
+    const campo = document.createElement("input");
+    por_cima.appendChild(campo);
+    document.body.appendChild(por_cima);
+    try {
+      const onClose = vi.fn();
+      montar({}, onClose);
+      campo.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+      await act(() => vi.advanceTimersByTimeAsync(DURACAO_SAIDA_MS + 1));
+      expect(onClose).not.toHaveBeenCalled();
+    } finally {
+      por_cima.remove();
+      vi.useRealTimers();
+    }
+  });
 });
