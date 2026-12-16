@@ -513,6 +513,10 @@ button:focus-visible,
   outline-offset: 2px;
 }
 
+/* Dentro de um recorte (`overflow: hidden`/rolagem), o anel de fora seria
+   cortado: ele vai para dentro do elemento. */
+.inset-focus :focus-visible { outline-offset: -2px; }
+
 /* A descrição formatada (`components/TextoFormatado.tsx`): o preflight do
    Tailwind zera margem e marcador de lista. Só tokens, sem cor cravada.
    Sem `white-space: pre-wrap`: a quebra simples já vira `<br>` (`remark-breaks`),
