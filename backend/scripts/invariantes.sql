@@ -17,14 +17,16 @@ FROM task t
 JOIN board_column c ON c.id = t.column_id
 WHERE c.board_id <> t.board_id;
 
-\echo '=== 3. a coluna e a do STATUS certo (so onde existe a ponte) ==='
--- Coluna criada pela tela nasce com `legacy_status` NULL; sem o filtro, toda
--- tarefa dela contaria como violacao.
-SELECT count(*) AS na_coluna_do_status_errado
-FROM task t
-JOIN board_column c ON c.id = t.column_id
+\echo '=== 3. a ponte da coluna tem o significado da coluna ==='
+-- O `status` da API sai da ponte; ponte e significado em desacordo dariam,
+-- por exemplo, tarefa "COMPLETED" numa coluna que nao conclui.
+SELECT count(*) AS ponte_com_outro_significado
+FROM board_column c
 WHERE c.legacy_status IS NOT NULL
-  AND c.legacy_status IS DISTINCT FROM t.status;
+  AND c.semantic IS DISTINCT FROM CASE c.legacy_status
+    WHEN 'BACKLOG' THEN 'OPEN' WHEN 'PLANNED' THEN 'OPEN'
+    WHEN 'COMPLETED' THEN 'DONE' WHEN 'CANCELLED' THEN 'CANCELLED'
+    ELSE 'IN_PROGRESS' END::column_semantic;
 
 \echo '=== 4. nenhuma tarefa VIVA dentro de quadro apagado ==='
 -- Apagar quadro apaga as tarefas na aplicacao, nao no banco, e

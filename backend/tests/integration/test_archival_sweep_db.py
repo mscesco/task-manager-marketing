@@ -48,7 +48,7 @@ async def _stale_completed(db, *, ws, team, user, title="x"):
     t = await f.make_task(
         db, workspace_id=ws, created_by=user, team_id=team, title=title
     )
-    t.status = TaskStatus.COMPLETED
+    await f.put_in_status(db, t, TaskStatus.COMPLETED)
     t.completed_at = VELHO
     t.updated_at = VELHO
     t.terminal_since = VELHO

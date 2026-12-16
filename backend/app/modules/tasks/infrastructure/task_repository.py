@@ -707,18 +707,18 @@ class TaskRepository(BaseRepository[Task]):
         Pula ja concluidos, cancelados e arquivados. Retorna quantos mudaram.
 
         UPDATE textual nao dispara o `onupdate` do ORM: `updated_at`,
-        `terminal_since` e `column_id` sao gravados aqui. A coluna e a do quadro
-        de cada descendente, pela mesma regra de `BoardRepository.coluna_para_status`
-        (ponte `legacy_status` primeiro, depois `is_default_target` da semantica
-        DONE); `DESC NULLS LAST` porque a comparacao e NULL em coluna sem ponte.
+        `terminal_since` e `column_id` sao gravados aqui (o status vem da
+        coluna). A coluna e a do quadro de cada descendente, pela mesma regra
+        de `BoardRepository.coluna_para_status` (ponte `legacy_status` primeiro,
+        depois `is_default_target` da semantica DONE); `DESC NULLS LAST`
+        porque a comparacao e NULL em coluna sem ponte.
         """
         tenant = require_tenant()
         result = await self.session.execute(
             text(
                 """
                 UPDATE task t
-                SET status = CAST('COMPLETED' AS task_status),
-                    completed_at = NOW(),
+                SET completed_at = NOW(),
                     terminal_since = NOW(),
                     updated_at = NOW(),
                     column_id = (
@@ -744,10 +744,12 @@ class TaskRepository(BaseRepository[Task]):
                   AND workspace_id = :tenant_id
                   AND deleted_at IS NULL
                   AND is_archived = false
-                  AND status NOT IN (
-                        CAST('COMPLETED' AS task_status),
-                        CAST('CANCELLED' AS task_status)
-                      )
+                  AND (
+                    SELECT c.semantic FROM board_column c WHERE c.id = t.column_id
+                  ) NOT IN (
+                    CAST('DONE' AS column_semantic),
+                    CAST('CANCELLED' AS column_semantic)
+                  )
                 """
             ),
             {

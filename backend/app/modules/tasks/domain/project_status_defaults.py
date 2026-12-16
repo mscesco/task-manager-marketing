@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from typing import Final, NamedTuple
 
-from app.db.models.enums import ColumnSemantic, ProjectStatus
+from app.db.models.enums import PROJECT_STATUS_BY_SEMANTIC, ColumnSemantic, ProjectStatus
 
 
 class DefaultStatus(NamedTuple):
@@ -27,12 +27,7 @@ DEFAULTS: Final[tuple[DefaultStatus, ...]] = (
 )
 
 #: O ENUM antigo de um status criado por gente (sem ponte).
-LEGACY_BY_SEMANTIC: Final[dict[ColumnSemantic, ProjectStatus]] = {
-    ColumnSemantic.OPEN: ProjectStatus.PLANNING,
-    ColumnSemantic.IN_PROGRESS: ProjectStatus.ACTIVE,
-    ColumnSemantic.DONE: ProjectStatus.COMPLETED,
-    ColumnSemantic.CANCELLED: ProjectStatus.CANCELLED,
-}
+LEGACY_BY_SEMANTIC: Final = PROJECT_STATUS_BY_SEMANTIC
 
 #: Para achar o status quando a escrita vem pelo ENUM antigo e o time nao tem a ponte.
 SEMANTIC_BY_LEGACY: Final[dict[ProjectStatus, ColumnSemantic]] = {

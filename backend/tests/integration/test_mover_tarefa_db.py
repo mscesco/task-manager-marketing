@@ -188,7 +188,7 @@ async def test_status_sem_coluna_no_destino_muda_e_a_previa_avisa(db, m) -> None
         db, workspace_id=m["ws"], team_id=m["design"], name="Quatro", colunas=COLUNAS_BASE
     )
     mae, _, _ = await _arvore(db, m)
-    mae.status = TaskStatus.BLOCKED
+    await f.put_in_status(db, mae, TaskStatus.BLOCKED)
     await db.flush()
     mae_id = mae.id  # o savepoint desfeito da previa expira o objeto
 
