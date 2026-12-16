@@ -133,6 +133,11 @@ async def _reviewer(db, ws: uuid.UUID, *, role: str = "MANAGER"):
     return team, user
 
 
+async def _tarefa(db, ws: uuid.UUID, team: uuid.UUID, user: uuid.UUID) -> uuid.UUID:
+    """Uma tarefa no time do formulario, para ligar a uma solicitacao."""
+    return (await f.make_task(db, workspace_id=ws, created_by=user, team_id=team)).id
+
+
 # --------------------------------------------------------
 # Criacao publica (nivel de servico)
 # --------------------------------------------------------
@@ -832,7 +837,7 @@ async def test_filtro_aprovadas_sem_tarefa(db) -> None:
                 MarkTaskCommand(
                     solicitation_id=criadas[0].id,
                     created=True,
-                    task_ref="https://quadro/tarefa/1",
+                    task_id=await _tarefa(db, ws, team, user),
                 ),
             )
         assert (await svc.count_by_tab(None))["WITHOUT_TASK"] == 1
@@ -841,7 +846,11 @@ async def test_filtro_aprovadas_sem_tarefa(db) -> None:
         async with UnitOfWork(db) as uow:
             await svc.mark_task(
                 uow,
-                MarkTaskCommand(solicitation_id=criadas[1].id, created=True),
+                MarkTaskCommand(
+                    solicitation_id=criadas[1].id,
+                    created=True,
+                    task_id=await _tarefa(db, ws, team, user),
+                ),
             )
         assert (await svc.count_by_tab(None))["WITHOUT_TASK"] == 0
         _, total_final = await svc.list_batches(
@@ -871,11 +880,13 @@ async def test_marcar_tarefa_exige_aprovada(db) -> None:
                     solicitation_id=rejeitada.id, approve=False, note="fora do prazo"
                 ),
             )
+        tarefa = await _tarefa(db, ws, team, user)
         for alvo in (pendente.id, rejeitada.id):
             async with UnitOfWork(db) as uow:
                 with pytest.raises(BusinessRuleError):
                     await svc.mark_task(
-                        uow, MarkTaskCommand(solicitation_id=alvo, created=True)
+                        uow,
+                        MarkTaskCommand(solicitation_id=alvo, created=True, task_id=tarefa),
                     )
 
 
@@ -896,12 +907,14 @@ async def test_marcar_e_desmarcar_tarefa_registra_quem_e_quando(db) -> None:
             marcada = await svc.mark_task(
                 uow,
                 MarkTaskCommand(
-                    solicitation_id=s.id, created=True, task_ref="  quadro/42  "
+                    solicitation_id=s.id,
+                    created=True,
+                    task_id=await _tarefa(db, ws, team, user),
                 ),
             )
         assert marcada.task_created_at is not None
         assert marcada.task_marked_by_user_id == user
-        assert marcada.task_ref == "quadro/42"  # trim aplicado
+        assert marcada.task_id is not None
 
         # desmarcar limpa os tres campos (erro de marcacao acontece)
         async with UnitOfWork(db) as uow:
@@ -910,4 +923,4 @@ async def test_marcar_e_desmarcar_tarefa_registra_quem_e_quando(db) -> None:
             )
         assert limpa.task_created_at is None
         assert limpa.task_marked_by_user_id is None
-        assert limpa.task_ref is None
+        assert limpa.task_id is None

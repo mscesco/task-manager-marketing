@@ -245,7 +245,6 @@ async def mark_task_created(
         MarkTaskCommand(
             solicitation_id=solicitation_id,
             created=payload.created,
-            task_ref=payload.task_ref,
             # Campo a campo: declarar no schema nao chega ao dominio.
             task_id=payload.task_id,
         ),

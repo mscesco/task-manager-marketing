@@ -1,10 +1,10 @@
 /**
- * O corpo que sai ao marcar que a solicitação virou tarefa.
+ * O corpo que sai ao soltar a tarefa da solicitação.
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { marcarTarefaCriada } from "../api";
+import { unlinkSolicitationTask } from "../api";
 
 function corpoEnviado(): Record<string, unknown> {
   const chamada = vi.mocked(globalThis.fetch).mock.calls[0];
@@ -30,14 +30,9 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-describe("marcarTarefaCriada: o corpo inteiro", () => {
-  it("com a referência da tarefa", async () => {
-    await marcarTarefaCriada("s-1", true, "TAR-42");
-    expect(corpoEnviado()).toEqual({ created: true, task_ref: "TAR-42" });
-  });
-
-  it("sem referência, `task_ref` viaja como `null` e não some", async () => {
-    await marcarTarefaCriada("s-1", false);
-    expect(corpoEnviado()).toEqual({ created: false, task_ref: null });
+describe("unlinkSolicitationTask: o corpo inteiro", () => {
+  it("só `created: false`, sem texto livre", async () => {
+    await unlinkSolicitationTask("s-1");
+    expect(corpoEnviado()).toEqual({ created: false });
   });
 });

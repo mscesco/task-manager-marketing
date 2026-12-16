@@ -125,8 +125,7 @@ class Batch:
 class MarkTaskCommand:
     solicitation_id: uuid.UUID
     created: bool
-    task_ref: str | None = None
-    #: A tarefa vinculada (`task_ref` e o texto livre legado).
+    #: A tarefa vinculada; obrigatoria quando `created`.
     task_id: uuid.UUID | None = None
 
 
@@ -647,10 +646,11 @@ class SolicitationService:
     async def mark_task(
         self, uow: UnitOfWork, command: MarkTaskCommand
     ) -> Solicitation:
-        """Marca/desmarca "tarefa criada" numa solicitacao aceita.
+        """Liga uma tarefa existente a uma solicitacao aceita, ou solta o vinculo.
 
-        Autodeclarado: ninguem verifica se a tarefa existe. O que fica sem marca
-        aparece no filtro "aprovadas sem tarefa".
+        Marcar exige a tarefa (`task_id`). O que fica sem marca aparece no filtro
+        "aprovadas sem tarefa"; as marcacoes antigas, feitas sem tarefa, tem so
+        `task_created_at`.
         """
         solicitation = await self._para_triar(command.solicitation_id)
 
@@ -661,21 +661,18 @@ class SolicitationService:
             )
 
         if command.created:
+            if command.task_id is None:
+                raise BusinessRuleError("Informe a tarefa (task_id) para marcar.")
+            tarefa = await self._assert_tarefa_do_workspace(command.task_id)
+            # E precisa estar na lente de quem marca; fora dela, 404.
+            await TaskScopeGuards(self.session).assert_visible(tarefa)
             tenant = require_tenant()
             solicitation.task_created_at = datetime.now(UTC)
             solicitation.task_marked_by_user_id = tenant.user_id
-            solicitation.task_ref = (command.task_ref or "").strip()[:500] or None
-            if command.task_id is not None:
-                tarefa = await self._assert_tarefa_do_workspace(command.task_id)
-                # E precisa estar na lente de quem marca; fora dela, 404.
-                await TaskScopeGuards(self.session).assert_visible(tarefa)
-                solicitation.task_id = command.task_id
-            # Sem `task_id`, o vinculo que ja existe fica.
+            solicitation.task_id = command.task_id
         else:
             solicitation.task_created_at = None
             solicitation.task_marked_by_user_id = None
-            solicitation.task_ref = None
-            # Desmarcar solta o vinculo tambem.
             solicitation.task_id = None
 
         await uow.commit()

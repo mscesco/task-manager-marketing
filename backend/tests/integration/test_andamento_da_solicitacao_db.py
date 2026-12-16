@@ -34,6 +34,7 @@ from tests.integration.conftest import acting_as, mship
 from tests.integration.test_solicitations_db import (
     _criar_uma,
     _reviewer,
+    _tarefa,
     _ws_com_formulario,
 )
 
@@ -174,7 +175,11 @@ async def test_marcar_TAREFA_com_pedido_EM_ANDAMENTO(db) -> None:
         await _andar(db, pedido, "IN_PROGRESS")
         async with UnitOfWork(db) as uow:
             marcada = await SolicitationService(db).mark_task(
-                uow, MarkTaskCommand(solicitation_id=pedido.id, created=True)
+                uow, MarkTaskCommand(
+                    solicitation_id=pedido.id,
+                    created=True,
+                    task_id=await _tarefa(db, ws, team, user),
+                )
             )
     assert marcada.task_created_at is not None
 
@@ -193,7 +198,11 @@ async def test_ANDAR_depois_de_marcar_a_tarefa_nao_viola_o_CHECK(db) -> None:
         await _aprovar(db, pedido)
         async with UnitOfWork(db) as uow:
             await SolicitationService(db).mark_task(
-                uow, MarkTaskCommand(solicitation_id=pedido.id, created=True)
+                uow, MarkTaskCommand(
+                    solicitation_id=pedido.id,
+                    created=True,
+                    task_id=await _tarefa(db, ws, team, user),
+                )
             )
         andando = await _andar(db, pedido, "DONE")
 

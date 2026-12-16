@@ -40,7 +40,7 @@ import {
   aprovarSolicitacao,
   criarTarefaDaSolicitacao,
   listarEnvios,
-  marcarTarefaCriada,
+  unlinkSolicitationTask,
   rejeitarSolicitacao,
   ApiError,
   type Batch,
@@ -868,13 +868,11 @@ function SecaoDemanda({
   }, [rejeitarAoAbrir]);
   // Esc, clique fora e rolagem: quem fecha o menu é o `useAnchoredPanel`.
   const [justificativa, setJustificativa] = useState("");
-  const [marcandoTarefa, setMarcandoTarefa] = useState(false);
   // Id da tarefa recém-criada, para oferecer "abrir a tarefa" sem outro request.
   const [tarefaNova, setTarefaNova] = useState<string | null>(null);
   // Formulário com modelo: "Criar tarefa" abre a revisão em vez de criar direto.
   const modeloDoForm = envio.form_task_template_id ?? null;
   const [revisandoModelo, setRevisandoModelo] = useState(false);
-  const [refTarefa, setRefTarefa] = useState("");
   const [copiado, setCopiado] = useState(false);
 
   // Recarrega mesmo quando falha: aprovar e criar a tarefa pode falhar no
@@ -989,8 +987,8 @@ function SecaoDemanda({
         <p className="mt-4 flex flex-wrap items-center gap-1.5 text-[12.5px] text-ink-soft">
           <SquareCheckBig aria-hidden size={14} className="text-teal" />
           Tarefa criada em {diaDoEnvio(item.task_created_at)}
-          {/* Três estados: vinculada e viva (link), vinculada e apagada (sem
-              link), ou só o `task_ref` de texto das marcações antigas. */}
+          {/* Vinculada e viva (link), vinculada e apagada (sem link), ou marcação
+              antiga, feita sem tarefa (só a data). */}
           {item.task_id && item.task_title && (
             <>
               {" · "}
@@ -998,7 +996,6 @@ function SecaoDemanda({
             </>
           )}
           {item.task_id && !item.task_title && " · tarefa vinculada"}
-          {!item.task_id && item.task_ref ? ` · ${item.task_ref}` : ""}
         </p>
       )}
 
@@ -1101,20 +1098,6 @@ function SecaoDemanda({
                   >
                     Aprovar sem tarefa
                   </button>
-                  <button
-                    role="menuitem"
-                    className="btn btn-ghost"
-                    style={{ width: "100%", justifyContent: "flex-start", fontSize: 13 }}
-                    onClick={() => {
-                      setMenuAberto(false);
-                      acao(async () => {
-                        await aprovarSolicitacao(item.id);
-                        setMarcandoTarefa(true);
-                      }, "Não foi possível aprovar.");
-                    }}
-                  >
-                    Aprovar — já criei a tarefa
-                  </button>
                 </AnchoredPanel>
               )}
             </div>
@@ -1159,16 +1142,11 @@ function SecaoDemanda({
             }}
           />
         )}
-        {aceito && !item.task_created_at && !marcandoTarefa && (
-          <button className="btn" onClick={() => setMarcandoTarefa(true)}>
-            Já criei — só marcar
-          </button>
-        )}
         {aceito && item.task_created_at && (
           <button
             className="btn btn-ghost"
             disabled={agindo}
-            onClick={() => acao(() => marcarTarefaCriada(item.id, false), "Não foi possível desmarcar.")}
+            onClick={() => acao(() => unlinkSolicitationTask(item.id), "Não foi possível desmarcar.")}
           >
             Desmarcar tarefa
           </button>
@@ -1179,45 +1157,6 @@ function SecaoDemanda({
           {copiado ? "Copiado ✓" : "Copiar briefing"}
         </button>
       </div>
-
-      {marcandoTarefa && (
-        <Surge className="mt-3 flex flex-col gap-2">
-          <label className="label" htmlFor={`ref-${item.id}`}>
-            Link ou identificador da tarefa (opcional)
-          </label>
-          <input
-            id={`ref-${item.id}`}
-            className="input"
-            placeholder="Ex.: link da tarefa no quadro"
-            value={refTarefa}
-            onChange={(e) => setRefTarefa(e.target.value)}
-          />
-          <div className="flex gap-2">
-            <button
-              className="btn btn-primary"
-              disabled={agindo}
-              onClick={() =>
-                acao(
-                  () => marcarTarefaCriada(item.id, true, refTarefa.trim() || undefined),
-                  "Não foi possível marcar."
-                )
-              }
-            >
-              {agindo ? "…" : "Confirmar"}
-            </button>
-            <button
-              className="btn btn-ghost"
-              disabled={agindo}
-              onClick={() => {
-                setMarcandoTarefa(false);
-                setRefTarefa("");
-              }}
-            >
-              Cancelar
-            </button>
-          </div>
-        </Surge>
-      )}
 
       {rejeitando && (
         <Surge className="mt-3 flex flex-col gap-2">
