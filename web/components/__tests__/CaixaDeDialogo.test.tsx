@@ -40,6 +40,21 @@ describe("CaixaDeDialogo", () => {
     expect(onFundo).toHaveBeenCalledTimes(1);
   });
 
+  it("o clique no fundo não tira o foco (a confirmação que ele abre fica com o foco)", () => {
+    const { fundo } = abrir({ onFundo: () => {} });
+    expect(fireEvent.mouseDown(fundo)).toBe(false);
+  });
+
+  it("`ariaDescribedBy`: o texto do aviso é lido depois do título", () => {
+    render(
+      <CaixaDeDialogo ariaLabel="Excluir?" ariaDescribedBy="aviso" largura={400}>
+        <p id="aviso">O endereço sai do ar.</p>
+      </CaixaDeDialogo>,
+    );
+    const caixa = screen.getByRole("dialog", { name: "Excluir?" });
+    expect(document.getElementById(caixa.getAttribute("aria-describedby") ?? "")?.textContent).toBe("O endereço sai do ar.");
+  });
+
   it("⚠️ diálogo destrutivo (sem `onFundo`): clicar ao lado não fecha", () => {
     const onEsc = vi.fn();
     const { fundo } = abrir({ onEsc });
