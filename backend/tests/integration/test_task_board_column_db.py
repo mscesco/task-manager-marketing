@@ -16,8 +16,9 @@ from __future__ import annotations
 import uuid
 
 import pytest
-from sqlalchemy import text
+from sqlalchemy import select, text
 
+from app.db.models import BoardColumn, Task
 from app.db.models.enums import TaskStatus
 from app.modules.tasks.application.task_service import (
     CreateTaskCommand,
@@ -56,19 +57,14 @@ async def _coluna_da_tarefa(db, task_id: uuid.UUID):
 
     ⚠️ Nao le o objeto em memoria. A cascata escreve por `UPDATE` textual, fora
     do identity map -- o atributo devolveria o valor velho e o teste passaria
-    com o produto quebrado.
+    com o produto quebrado. O status sai do SQL do model (derivado da coluna).
     """
     return (
         await db.execute(
-            text(
-                """
-                SELECT t.board_id, t.column_id, c.legacy_status, t.status
-                FROM task t
-                LEFT JOIN board_column c ON c.id = t.column_id
-                WHERE t.id = :i
-                """
-            ),
-            {"i": task_id},
+            select(Task.board_id, Task.column_id, BoardColumn.legacy_status, Task.status)
+            .outerjoin(BoardColumn, BoardColumn.id == Task.column_id)
+            .where(Task.id == task_id)
+            .execution_options(populate_existing=True)
         )
     ).one()
 

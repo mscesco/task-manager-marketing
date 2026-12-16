@@ -68,8 +68,6 @@ import LinksEditaveis from "@/components/LinksEditaveis";
 import {
   PRIORITY_LABEL,
   PRIORITY_COLOR,
-  STATUSES,
-  STATUS_TEXT,
   DEADLINE_COLOR,
   dataHoraBR,
 } from "@/lib/status";
@@ -89,7 +87,7 @@ import Tabs from "@/components/Tabs";
 import MentionTextarea from "@/components/MentionTextarea";
 import { nomeCurto } from "@/lib/people";
 import { checklist } from "@/lib/subtarefas";
-import { deadlineTonePorColuna, type Coluna } from "@/lib/coluna";
+import { corDeTextoDaColuna, deadlineTonePorColuna, type Coluna } from "@/lib/coluna";
 import { soltarConfete } from "@/lib/confete";
 import type { TaskHistoryEvent } from "@/lib/api";
 import {
@@ -110,14 +108,6 @@ const ATIVIDADE_POR_PAGINA = 20;
 
 // Ordem natural (menor -> maior), explicita para nao depender da ordem do objeto.
 const PRIORIDADES = ["LOW", "MEDIUM", "HIGH", "URGENT"] as const;
-
-// Rotulo de reserva do badge quando a coluna da tarefa nao esta carregada.
-const STATUS_LABEL: Record<string, string> = Object.fromEntries(
-  STATUSES.map((s) => [s.key, s.label])
-);
-// Cor do badge vem de STATUS_TEXT: STATUSES[].color e token de traco e reprova
-// AA como texto.
-const STATUS_COLOR: Record<string, string> = STATUS_TEXT;
 
 // Gatilho compacto redondo, reusado em responsaveis, projeto e subtarefa.
 const GATILHO_STYLE: CSSProperties = {
@@ -1051,7 +1041,7 @@ export default function TaskDetail({
 
   /**
    * A caixinha da subtarefa: marcar move para a coluna de conclusao; desmarcar
-   * sempre manda para a coluna aberta padrao. O status vem da resposta.
+   * sempre manda para a coluna aberta padrao.
    */
   async function alternarConclusao(f: Task, caixa?: HTMLElement | null) {
     if (!colunas) return; // colunas ainda chegando: a caixa nem esta desenhada
@@ -1077,13 +1067,7 @@ export default function TaskDetail({
 
     setErroSub(null);
     setSubSaving((s) => new Set(s).add(f.id));
-    // Otimista na coluna e no status, para os dois nao discordarem. A coluna
-    // aberta padrao devolve `BACKLOG`.
-    const otimista = {
-      ...f,
-      column_id: destino,
-      status: concluida ? ("BACKLOG" as const) : ("COMPLETED" as const),
-    };
+    const otimista = { ...f, column_id: destino };
     upsertFilhaLocal(otimista);
     onSubtaskUpsert(otimista);
     try {
@@ -1411,9 +1395,7 @@ export default function TaskDetail({
         <section aria-label="Propriedades" className="prop-list">
           <div className="prop">
           <span className="prop-lbl">Coluna</span>
-          {/* Rotulo pela coluna, cor pelo status: `coluna.color` e token de traco
-              e reprova AA como fundo sob texto. Desabilitada ate as colunas
-              chegarem. */}
+          {/* Desabilitada ate as colunas chegarem. */}
           <div style={{ position: "relative", display: "inline-flex" }}>
             <button
               type="button"
@@ -1429,10 +1411,8 @@ export default function TaskDetail({
                 opacity: salvandoCol ? 0.5 : 1,
               }}
             >
-              <Badge tone="solid" size="md" color={STATUS_COLOR[task.status]}>
-                {colunaPorId.get(task.column_id)?.name ??
-                  STATUS_LABEL[task.status] ??
-                  task.status}
+              <Badge tone="solid" size="md" color={corDeTextoDaColuna(colunaPorId.get(task.column_id))}>
+                {colunaPorId.get(task.column_id)?.name ?? "…"}
               </Badge>
             </button>
             {abertoCol && colunas && painelCol.box && (
@@ -2122,9 +2102,7 @@ export default function TaskDetail({
                               </Badge>
                             )}
                             {/* A coluna distingue cancelada de backlog (as duas
-                                ficam desmarcadas). Cor pelo status, como a pilula
-                                de Coluna: `coluna.color` reprova AA como fundo.
-                                O `title` fica no wrapper porque o `Badge` nao o
+                                ficam desmarcadas). O `title` fica no wrapper porque o `Badge` nao o
                                 aceita. Coluna desconhecida nao desenha nada. */}
                             {colunaDela && (
                               <span
@@ -2134,7 +2112,7 @@ export default function TaskDetail({
                                 <Badge
                                   tone="soft"
                                   size="sm"
-                                  color={STATUS_COLOR[f.status]}
+                                  color={corDeTextoDaColuna(colunaDela)}
                                 >
                                   {colunaDela.name}
                                 </Badge>

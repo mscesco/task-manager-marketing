@@ -57,7 +57,7 @@ async def _plantar(
     t = await f.make_task(
         db, workspace_id=ws, created_by=admin, team_id=team, project_id=None
     )
-    t.status = status
+    await f.put_in_status(db, t, status)
     t.terminal_since = terminal_since  # type: ignore[assignment]
     t.is_archived = is_archived
     if deleted:

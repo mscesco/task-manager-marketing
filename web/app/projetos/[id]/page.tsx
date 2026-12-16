@@ -156,7 +156,7 @@ function Projeto() {
             background: project.status_option ? corDaOpcao(project.status_option.color) : "var(--border)",
           }}
         />
-        {project.status_option?.name ?? project.status}
+        {project.status_option?.name ?? "—"}
       </span>
       {editavel && project.team_id ? (
         <RotulosNaMeta project={project} onSalvo={setProject} />

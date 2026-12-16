@@ -316,6 +316,18 @@ async def _coluna_do_status_no_quadro(
     return None if linha is None else linha[0]
 
 
+async def put_in_status(db: AsyncSession, task: Task, status: TaskStatus) -> None:
+    """Poe a tarefa na coluna do status no quadro dela: o status vem da coluna.
+
+    So pela ponte, como `_coluna_do_status_no_quadro`."""
+    coluna = await _coluna_do_status_no_quadro(
+        db, workspace_id=task.workspace_id, board_id=task.board_id, status=status
+    )
+    assert coluna is not None, f"o quadro nao tem coluna de {status.value}"
+    task.column_id = coluna
+    task.status = status
+
+
 async def _quadro_geral_e_coluna(
     db: AsyncSession, *, workspace_id: uuid.UUID, status: TaskStatus
 ) -> tuple[uuid.UUID, uuid.UUID] | None:
@@ -362,7 +374,7 @@ async def make_task(
     quadro do pai); senao o quadro padrao do time raiz. `board_id=` diferente do
     quadro do pai e recusado: a FK composta aceitaria a arvore partida.
 
-    Mudar `task.status` depois deixa a coluna do status antigo; passe `status=`.
+    O status vem da coluna: para mudar depois, `put_in_status`.
     """
     tid = uuid.uuid4()
     if parent is None:

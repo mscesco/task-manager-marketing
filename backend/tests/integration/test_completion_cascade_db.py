@@ -95,8 +95,8 @@ async def test_concluir_pai_cascateia_subs_e_bumpa_updated_at(
     neta = await f.make_task(
         db, workspace_id=ws, created_by=manager, team_id=a, parent=sub
     )
-    sub.status = TaskStatus.IN_PROGRESS
-    neta.status = TaskStatus.BACKLOG
+    await f.put_in_status(db, sub, TaskStatus.IN_PROGRESS)
+    await f.put_in_status(db, neta, TaskStatus.BACKLOG)
     await _set_updated_at_sentinela(db, sub, neta)
     await db.commit()
 
@@ -141,11 +141,11 @@ async def test_cascata_pula_cancelada_arquivada_e_ja_concluida(
         db, workspace_id=ws, created_by=manager, team_id=a, parent=pai
     )
 
-    normal.status = TaskStatus.IN_PROGRESS
-    cancelada.status = TaskStatus.CANCELLED
-    arquivada.status = TaskStatus.IN_PROGRESS
+    await f.put_in_status(db, normal, TaskStatus.IN_PROGRESS)
+    await f.put_in_status(db, cancelada, TaskStatus.CANCELLED)
+    await f.put_in_status(db, arquivada, TaskStatus.IN_PROGRESS)
     arquivada.is_archived = True
-    ja_concluida.status = TaskStatus.COMPLETED
+    await f.put_in_status(db, ja_concluida, TaskStatus.COMPLETED)
     ja_concluida.completed_at = _SENTINELA
     await _set_updated_at_sentinela(
         db, normal, cancelada, arquivada, ja_concluida

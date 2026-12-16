@@ -68,7 +68,6 @@ function projeto(over: Partial<Project> = {}): Project {
     id: "p1",
     title: "Vestibular 2027",
     description: "",
-    status: "ACTIVE",
     status_id: null,
     status_option: null,
     start_date: null,

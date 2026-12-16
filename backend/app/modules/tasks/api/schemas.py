@@ -10,7 +10,7 @@ from __future__ import annotations
 import uuid
 from datetime import date, datetime, time
 from enum import Enum
-from typing import Literal
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field, computed_field
 
@@ -25,6 +25,16 @@ from app.modules.auth.domain import team_scope
 
 # Limite defensivo: evita colar megabytes de texto por acidente.
 _DESCRIPTION_MAX = 100_000
+
+# `status` de tarefa e de projeto: derivado e marcado para sair (Spec 071).
+_TASK_STATUS_GOING_AWAY: dict[str, Any] = {
+    "json_schema_extra": {"deprecated": True},
+    "description": "Vai sair: use `column_id` (as colunas estao em GET /boards).",
+}
+_PROJECT_STATUS_GOING_AWAY: dict[str, Any] = {
+    "json_schema_extra": {"deprecated": True},
+    "description": "Vai sair: use `status_id` (os status estao em GET /project-statuses).",
+}
 
 
 # =========================================================
@@ -94,8 +104,8 @@ class ProjectResponse(BaseModel):
     workspace_id: uuid.UUID
     title: str
     description: str
-    #: Derivado de `status_id`; continua para quem integra pelo ENUM antigo.
-    status: ProjectStatus
+    #: Derivado de `status_id`; vai sair.
+    status: ProjectStatus = Field(**_PROJECT_STATUS_GOING_AWAY)
     status_id: uuid.UUID | None
     start_date: date | None
     due_date: date | None
@@ -129,7 +139,7 @@ class ProjectCreateRequest(BaseModel):
     team_id: uuid.UUID
     description: str = Field(default="", max_length=_DESCRIPTION_MAX)
     #: `status_id` ganha; sem os dois, o status padrao de A fazer do time.
-    status: ProjectStatus | None = None
+    status: ProjectStatus | None = Field(default=None, **_PROJECT_STATUS_GOING_AWAY)
     status_id: uuid.UUID | None = None
     start_date: date | None = None
     due_date: date | None = None
@@ -142,7 +152,7 @@ class ProjectUpdateRequest(BaseModel):
 
     title: str | None = Field(default=None, min_length=1, max_length=255)
     description: str | None = Field(default=None, max_length=_DESCRIPTION_MAX)
-    status: ProjectStatus | None = None
+    status: ProjectStatus | None = Field(default=None, **_PROJECT_STATUS_GOING_AWAY)
     status_id: uuid.UUID | None = None
     start_date: date | None = None
     due_date: date | None = None
@@ -204,7 +214,8 @@ class TaskResponse(BaseModel):
     column_id: uuid.UUID
     title: str
     description: str
-    status: TaskStatus
+    #: Derivado da coluna; vai sair.
+    status: TaskStatus = Field(**_TASK_STATUS_GOING_AWAY)
     priority: PriorityLevel
     position: int
     depth: int
@@ -266,7 +277,12 @@ class TaskCreateRequest(BaseModel):
     # `None` = Quadro geral. Ignorado em subtarefa (herda o quadro do pai).
     # O alcance e conferido em `TaskService._assert_board_in_reach`.
     board_id: uuid.UUID | None = None
-    status: TaskStatus = TaskStatus.BACKLOG
+    # Do quadro da tarefa (o pedido em `board_id`, o do pai, ou o Quadro geral).
+    column_id: uuid.UUID | None = Field(
+        default=None,
+        description="Coluna onde a tarefa nasce, do quadro dela. Sem valor, onde as novas entram.",
+    )
+    status: TaskStatus = Field(default=TaskStatus.BACKLOG, **_TASK_STATUS_GOING_AWAY)
     priority: PriorityLevel = PriorityLevel.MEDIUM
     start_date: date | None = None
     due_date: date | None = None
@@ -287,7 +303,7 @@ class TaskUpdateRequest(BaseModel):
 
     title: str | None = Field(default=None, min_length=1, max_length=255)
     description: str | None = Field(default=None, max_length=_DESCRIPTION_MAX)
-    status: TaskStatus | None = None
+    status: TaskStatus | None = Field(default=None, **_TASK_STATUS_GOING_AWAY)
     priority: PriorityLevel | None = None
     team_id: uuid.UUID | None = None
     start_date: date | None = None

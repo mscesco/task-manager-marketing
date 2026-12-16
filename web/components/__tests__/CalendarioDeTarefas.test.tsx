@@ -23,7 +23,7 @@ const COL: Coluna = {
 
 function task(over: Partial<Task> & { id: string; title: string }): Task {
   return {
-    project_id: null, parent_task_id: null, team_id: "t", description: "", status: "BACKLOG",
+    project_id: null, parent_task_id: null, team_id: "t", description: "",
     priority: "MEDIUM", position: 0, depth: 0, path: over.id, board_id: "b", column_id: COL.id,
     can_delete: true, start_date: null, due_date: null, due_time: null, completed_at: null,
     terminal_since: null, created_by: "u", is_archived: false, created_at: "2026-12-01T12:00:00Z",

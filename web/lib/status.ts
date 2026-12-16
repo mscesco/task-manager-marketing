@@ -1,4 +1,4 @@
-// Os 8 status do backend (enum task_status), rótulo e cor; a tela lê daqui.
+// Os 8 status antigos (enum task_status): só o rótulo de histórico e da prévia de mover os lê.
 //
 // As cores são tokens `var(--x)` declarados nos dois temas em app/globals.css:
 // `--*-dot` para o que não é texto (bolinha, borda) e `--*-text` para texto
@@ -18,18 +18,6 @@ export const STATUSES = [
   { key: "CANCELLED", label: "Cancelado", color: "var(--status-cancel-dot)" },
   { key: "BLOCKED", label: "Bloqueado", color: "var(--status-blocked-dot)" },
 ] as const;
-
-// Cor de texto do status, e também de fundo sob --on-chroma (Badge solid/outline).
-export const STATUS_TEXT: Record<string, string> = {
-  BACKLOG: "var(--status-backlog-text)",
-  PLANNED: "var(--status-planned-text)",
-  IN_PROGRESS: "var(--status-progress-text)",
-  IN_REVIEW: "var(--status-review-text)",
-  EXTERNAL_APPROVAL: "var(--violet)",
-  COMPLETED: "var(--teal)",
-  CANCELLED: "var(--status-cancel-text)",
-  BLOCKED: "var(--status-blocked-text)",
-};
 
 export const PRIORITY_LABEL: Record<string, string> = {
   LOW: "Baixa",

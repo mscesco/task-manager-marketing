@@ -69,7 +69,7 @@ import {
   type Rascunho,
 } from "@/lib/rascunhoDeColunas";
 import EmptyStateBox from "@/components/EmptyState";
-import { quadroGeralDoTime, type Coluna } from "@/lib/coluna";
+import { quadroGeralDoTime, terminal, type Coluna } from "@/lib/coluna";
 import { listAllTasks, listAllProjects, listarFilhas, getTask, updateTask, listMembers, listSubteams, getRootTeamId, listBoards, colunaComContagem, aplicarLoteDeColunas, ApiError, type Task, type Team, type Quadro } from "@/lib/api";
 import { newTaskTeam } from "@/lib/escopoTarefa";
 import { mesclaTarefa } from "@/lib/mesclaTarefa";
@@ -523,8 +523,12 @@ export default function Board({
       if (!existente) return [t, ...prev];
       // Virou concluído -> cascata otimista nos descendentes carregados (espelha o backend:
       // pula concluídas, canceladas e arquivadas).
-      const virouConcluido =
-        t.status === "COMPLETED" && existente.status !== "COMPLETED";
+      const concluida = (x: Task) => colunaPorId.get(x.column_id)?.semantic === "DONE";
+      const fechada = (x: Task) => {
+        const c = colunaPorId.get(x.column_id);
+        return c !== undefined && terminal(c);
+      };
+      const virouConcluido = concluida(t) && !concluida(existente);
       // `PATCH`, `/move` e `/archive` não devolvem os agregados: `mesclaTarefa` os preserva.
       const base = mesclaTarefa(t, existente);
       // Concluir a mãe conclui a subárvore no backend, então `done = total` sem ter as filhas.
@@ -538,13 +542,11 @@ export default function Board({
         if (
           virouConcluido &&
           x.path.startsWith(prefixo) &&
-          x.status !== "COMPLETED" &&
-          x.status !== "CANCELLED" &&
+          !fechada(x) &&
           !x.is_archived
         ) {
-          // Coluna junto com o status: a checklist e o filtro de prazo leem a coluna.
           // A subtarefa herda o quadro da mãe, então a coluna de conclusão é a mesma.
-          return { ...x, status: "COMPLETED", column_id: merged.column_id };
+          return { ...x, column_id: merged.column_id };
         }
         return x;
       });

@@ -77,7 +77,12 @@ async def list_projects(
     session: SessionDep,
     page: int = Query(1, ge=1),
     size: int = Query(20, ge=1, le=100),
-    project_status: ProjectStatus | None = Query(None, alias="status"),
+    project_status: ProjectStatus | None = Query(
+        None,
+        alias="status",
+        deprecated=True,
+        description="Vai sair: use `status_id` ou `semantic`.",
+    ),
     status_id: uuid.UUID | None = None,
     semantic: list[ColumnSemantic] = Query(
         default_factory=list,

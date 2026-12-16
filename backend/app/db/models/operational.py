@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import uuid
 from datetime import date, datetime, time
+from typing import Any
 
 from sqlalchemy import (
     Boolean,
@@ -24,10 +25,14 @@ from sqlalchemy import (
     Text,
     Time,
     UniqueConstraint,
+    case,
+    cast,
+    func,
+    select,
 )
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.dialects.postgresql import UUID as PG_UUID
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, column_property, mapped_column
 from sqlalchemy.sql import text
 from sqlalchemy.types import UserDefinedType
 
@@ -38,7 +43,15 @@ from app.db.mixins import (
     TimestampMixin,
     UUIDPrimaryKeyMixin,
 )
-from app.db.models.enums import ColumnSemantic, PriorityLevel, ProjectStatus, TaskStatus
+from app.db.models.boards import BoardColumn
+from app.db.models.enums import (
+    PROJECT_STATUS_BY_SEMANTIC,
+    TASK_STATUS_BY_SEMANTIC,
+    ColumnSemantic,
+    PriorityLevel,
+    ProjectStatus,
+    TaskStatus,
+)
 
 
 class Ltree(UserDefinedType):
@@ -101,14 +114,6 @@ class Project(
     )
     title: Mapped[str] = mapped_column(String(255), nullable=False)
     description: Mapped[str] = mapped_column(Text, nullable=False)
-    #: Derivado de `status_id` (a ponte, ou o padrao do significado); fica para
-    #: a API e o n8n, que filtram e escrevem por ele.
-    status: Mapped[ProjectStatus] = mapped_column(
-        Enum(ProjectStatus, name="project_status", create_type=False),
-        nullable=False,
-        server_default=ProjectStatus.PLANNING.value,
-        default=ProjectStatus.PLANNING,
-    )
     status_id: Mapped[uuid.UUID | None] = mapped_column(PG_UUID(as_uuid=True), nullable=True)
     start_date: Mapped[date | None] = mapped_column(Date, nullable=True)
     due_date: Mapped[date | None] = mapped_column(Date, nullable=True)
@@ -381,12 +386,6 @@ class Task(
     )
     title: Mapped[str] = mapped_column(String(255), nullable=False)
     description: Mapped[str] = mapped_column(Text, nullable=False)
-    status: Mapped[TaskStatus] = mapped_column(
-        Enum(TaskStatus, name="task_status", create_type=False),
-        nullable=False,
-        server_default=TaskStatus.BACKLOG.value,
-        default=TaskStatus.BACKLOG,
-    )
     priority: Mapped[PriorityLevel] = mapped_column(
         Enum(PriorityLevel, name="priority_level", create_type=False),
         nullable=False,
@@ -437,3 +436,58 @@ class Task(
         ),
     )
     created_by: Mapped[uuid.UUID] = mapped_column(PG_UUID(as_uuid=True), nullable=False)
+
+
+def _legacy_from(
+    legacy: Any, semantic: Any, by_semantic: dict[ColumnSemantic, Any], enum_type: Enum
+) -> Any:
+    """The old ENUM a column (or status option) stands for: its bridge, else its meaning."""
+    return func.coalesce(
+        legacy,
+        cast(
+            case({s.value: v.value for s, v in by_semantic.items()}, value=cast(semantic, String)),
+            enum_type,
+        ),
+    )
+
+
+# `status` is no longer stored: it comes from the column (task) or the status
+# option (project); kept for the API's deprecated `status` field (Spec 071).
+# Assigning it only changes the loaded object, never the row, and a flush does
+# not reload it (async can't lazy-load): whoever changes `column_id` or
+# `status_id` sets `status` too.
+Task.status = column_property(
+    select(
+        _legacy_from(
+            BoardColumn.legacy_status,
+            BoardColumn.semantic,
+            TASK_STATUS_BY_SEMANTIC,
+            Enum(TaskStatus, name="task_status", create_type=False),
+        )
+    )
+    .where(BoardColumn.id == Task.column_id)
+    .correlate_except(BoardColumn)
+    .scalar_subquery(),
+    expire_on_flush=False,
+)
+# A deleted project may have no status option; PLANNING was the old column default.
+Project.status = column_property(
+    func.coalesce(
+        select(
+            _legacy_from(
+                ProjectStatusOption.legacy_status,
+                ProjectStatusOption.semantic,
+                PROJECT_STATUS_BY_SEMANTIC,
+                Enum(ProjectStatus, name="project_status", create_type=False),
+            )
+        )
+        .where(ProjectStatusOption.id == Project.status_id)
+        .correlate_except(ProjectStatusOption)
+        .scalar_subquery(),
+        cast(
+            ProjectStatus.PLANNING.value,
+            Enum(ProjectStatus, name="project_status", create_type=False),
+        ),
+    ),
+    expire_on_flush=False,
+)

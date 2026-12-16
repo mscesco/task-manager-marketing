@@ -77,9 +77,9 @@ async def _history(db, task_id):
 async def test_cascata_leva_a_filha_ativa_e_preserva_o_status(db) -> None:
     ctx, ws, team, user = await _ws_admin(db)
     pai = await _mk(db, ws, user, team, "pai concluido")
-    _set_terminal(pai, status=TaskStatus.COMPLETED, completed_at=VELHO, when=VELHO)
+    await _set_terminal(db, pai, status=TaskStatus.COMPLETED, completed_at=VELHO, when=VELHO)
     filha = await _mk(db, ws, user, team, "filha viva", parent=pai)
-    filha.status = TaskStatus.IN_PROGRESS
+    await f.put_in_status(db, filha, TaskStatus.IN_PROGRESS)
     await db.flush()
 
     with acting_as(**ctx):
@@ -114,9 +114,9 @@ async def test_cascata_leva_a_filha_ativa_e_preserva_o_status(db) -> None:
 async def test_filha_tambem_elegivel_nao_e_processada_duas_vezes(db) -> None:
     ctx, ws, team, user = await _ws_admin(db)
     pai = await _mk(db, ws, user, team, "pai concluido")
-    _set_terminal(pai, status=TaskStatus.COMPLETED, completed_at=VELHO, when=VELHO)
+    await _set_terminal(db, pai, status=TaskStatus.COMPLETED, completed_at=VELHO, when=VELHO)
     filha = await _mk(db, ws, user, team, "filha concluida", parent=pai)
-    _set_terminal(
+    await _set_terminal(db, 
         filha, status=TaskStatus.COMPLETED, completed_at=VELHO, when=VELHO
     )
     await db.flush()
@@ -155,7 +155,7 @@ async def test_filha_elegivel_sob_pai_vivo_nao_arrasta_o_pai(db) -> None:
     ctx, ws, team, user = await _ws_admin(db)
     pai = await _mk(db, ws, user, team, "pai vivo")  # BACKLOG, nunca elegivel
     filha = await _mk(db, ws, user, team, "filha concluida", parent=pai)
-    _set_terminal(
+    await _set_terminal(db, 
         filha, status=TaskStatus.COMPLETED, completed_at=VELHO, when=VELHO
     )
     await db.flush()
@@ -185,9 +185,9 @@ async def test_filha_elegivel_sob_pai_vivo_nao_arrasta_o_pai(db) -> None:
 async def test_desarquivar_tira_a_subarvore_da_proxima_varredura(db) -> None:
     ctx, ws, team, user = await _ws_admin(db)
     pai = await _mk(db, ws, user, team, "pai concluido")
-    _set_terminal(pai, status=TaskStatus.COMPLETED, completed_at=VELHO, when=VELHO)
+    await _set_terminal(db, pai, status=TaskStatus.COMPLETED, completed_at=VELHO, when=VELHO)
     filha = await _mk(db, ws, user, team, "filha concluida", parent=pai)
-    _set_terminal(filha, status=TaskStatus.COMPLETED, completed_at=VELHO, when=VELHO)
+    await _set_terminal(db, filha, status=TaskStatus.COMPLETED, completed_at=VELHO, when=VELHO)
     await db.flush()
 
     with acting_as(**ctx):

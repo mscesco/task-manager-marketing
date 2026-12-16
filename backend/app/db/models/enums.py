@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from enum import StrEnum
+from typing import Final
 
 
 class UserTeamRole(StrEnum):
@@ -59,6 +60,23 @@ class ColumnSemantic(StrEnum):
     IN_PROGRESS = "IN_PROGRESS"
     DONE = "DONE"
     CANCELLED = "CANCELLED"
+
+
+#: `task.status` of a column without `legacy_status`; the model derives it in SQL.
+TASK_STATUS_BY_SEMANTIC: Final[dict[ColumnSemantic, TaskStatus]] = {
+    ColumnSemantic.OPEN: TaskStatus.BACKLOG,
+    ColumnSemantic.IN_PROGRESS: TaskStatus.IN_PROGRESS,
+    ColumnSemantic.DONE: TaskStatus.COMPLETED,
+    ColumnSemantic.CANCELLED: TaskStatus.CANCELLED,
+}
+
+#: `project.status` of a status option without `legacy_status`.
+PROJECT_STATUS_BY_SEMANTIC: Final[dict[ColumnSemantic, ProjectStatus]] = {
+    ColumnSemantic.OPEN: ProjectStatus.PLANNING,
+    ColumnSemantic.IN_PROGRESS: ProjectStatus.ACTIVE,
+    ColumnSemantic.DONE: ProjectStatus.COMPLETED,
+    ColumnSemantic.CANCELLED: ProjectStatus.CANCELLED,
+}
 
 
 class PriorityLevel(StrEnum):

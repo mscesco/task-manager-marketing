@@ -80,7 +80,6 @@ function task(over: Partial<Task> & { id: string; title: string }): Task {
     parent_task_id: null,
     team_id: RAIZ,
     description: "",
-    status: "BACKLOG",
     priority: "MEDIUM",
     position: 0,
     depth: 0,
@@ -283,28 +282,26 @@ describe("/arquivadas -- de onde veio esta subtarefa?", () => {
 // `/arquivadas` lista o workspace inteiro com as colunas dos quadros que quem olha
 // alcança: coluna desconhecida é o caso normal, e a reserva por status resolve.
 describe("/arquivadas -- o badge sai da coluna", () => {
-  it("mostra o nome da coluna, com reserva no rótulo do status", async () => {
+  it("mostra o nome da coluna; coluna fora do alcance vira travessão", async () => {
     montar([
-      // Par torto: pelo status o badge diria "Backlog".
       task({
         id: "a1",
         title: "Arquivada com coluna",
-        status: "BACKLOG",
         column_id: "col-progress",
       }),
-      // Coluna de outro quadro -> cai na reserva.
+      // Coluna de quadro fora do alcance.
       task({
         id: "a2",
         title: "Arquivada sem coluna",
-        status: "COMPLETED",
         column_id: "col-de-outro-quadro",
       }),
     ]);
     render(<Arquivadas />);
 
     expect(await screen.findByText("Em Andamento")).toBeTruthy();
-    expect(screen.getByText("Concluído")).toBeTruthy();
-    expect(screen.queryByText("Backlog")).toBeNull();
+    // A terceira célula é a da coluna.
+    const linha = screen.getByText("Arquivada sem coluna").closest("tr")!;
+    expect(linha.querySelectorAll("td")[2].textContent).toBe("—");
   });
 
   it("o badge diz o QUADRO e a coluna quando a tarefa mora fora do geral", async () => {
@@ -330,14 +327,12 @@ describe("/arquivadas -- encerrada em", () => {
       task({
         id: "c1",
         title: "Concluída",
-        status: "COMPLETED",
         completed_at: "2026-03-10T15:00:00Z",
         terminal_since: "2026-03-12T15:00:00Z",
       }),
       task({
         id: "c2",
         title: "Cancelada",
-        status: "CANCELLED",
         terminal_since: "2026-03-20T15:00:00Z",
       }),
     ]);

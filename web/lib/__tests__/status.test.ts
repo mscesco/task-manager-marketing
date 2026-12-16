@@ -10,14 +10,15 @@ import {
   PRIORITY_COLOR,
   PRIORITY_LABEL,
   STATUSES,
-  STATUS_TEXT,
   DIAS_PARA_PARADA,
   dataHoraBR,
   deadlineLabel,
   paradaLabel,
 } from "@/lib/status";
 import {
+  CORES_DE_COLUNA,
   avisaPrazo,
+  corDeTextoDaColuna,
   deadlineTonePorColuna,
   diasParadoPorColuna,
   type Coluna,
@@ -100,7 +101,7 @@ describe("deadlineLabel", () => {
 describe("cores são tokens", () => {
   const TODOS = [
     ...STATUSES.map((s) => s.color),
-    ...Object.values(STATUS_TEXT),
+    ...CORES_DE_COLUNA.map((c) => corDeTextoDaColuna({ color: c })),
     ...Object.values(PRIORITY_COLOR),
     ...Object.values(DEADLINE_COLOR),
   ];
@@ -116,27 +117,12 @@ describe("cores são tokens", () => {
     for (const v of TODOS) expect(v).toBeTruthy();
   });
 
-  it("todo status tem cor de traco E cor de texto", () => {
-    for (const s of STATUSES) {
-      expect(STATUS_TEXT[s.key]).toBeTruthy();
-    }
-    // e nao sobrou chave orfa em STATUS_TEXT
-    expect(Object.keys(STATUS_TEXT).sort()).toEqual(
-      STATUSES.map((s) => s.key).slice().sort()
-    );
-  });
-
-  // As cores de apoio (--teal, --violet, --amber) têm contraste de texto, então
-  // podem servir de traço e de texto; nas demais, dot cromático != text escuro.
-  const APOIO = ["var(--teal)", "var(--violet)", "var(--amber)"];
-  it("dot e text sao tokens DIFERENTES, salvo cor de apoio -- se forem iguais, o AA evapora", () => {
-    for (const s of STATUSES) {
-      if (APOIO.includes(s.color)) {
-        expect(STATUS_TEXT[s.key]).toBe(s.color);
-      } else {
-        expect(STATUS_TEXT[s.key]).not.toBe(s.color);
-      }
-    }
+  it("toda cor de coluna tem a sua cor de texto, diferente do traço -- se forem iguais, o AA evapora", () => {
+    const textos = CORES_DE_COLUNA.map((c) => corDeTextoDaColuna({ color: c }));
+    CORES_DE_COLUNA.forEach((c, i) => expect(textos[i]).not.toBe(c));
+    // Nenhuma caiu na reserva neutra, e cada uma tem a sua.
+    expect(textos).not.toContain("var(--text-soft)");
+    expect(new Set(textos).size).toBe(CORES_DE_COLUNA.length);
   });
 
   it("prioridade tem as 4 chaves, e as mesmas nos dois mapas", () => {

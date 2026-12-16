@@ -58,7 +58,10 @@ async def list_tasks(
     project_id: uuid.UUID | None = None,
     parent_task_id: uuid.UUID | None = None,
     root_only: bool = False,
-    task_status: TaskStatus | None = Query(None, alias="status"),
+    task_status: TaskStatus | None = Query(
+        None, alias="status", deprecated=True,
+        description="Vai sair: use `semantic` ou `column_id`.",
+    ),
     semantic: list[ColumnSemantic] = Query(
         default_factory=list,
         description="Significado da coluna (repetivel, casa qualquer um).",
@@ -164,6 +167,11 @@ async def create_task(
     Responde TaskListItem (com `assignee_ids`), para o card ja nascer com os
     responsaveis; as demais mutacoes respondem TaskResponse.
     """
+    if "status" in payload.model_fields_set and payload.column_id is not None:
+        raise ValidationError(
+            "Mande `status` OU `column_id`, nunca os dois.",
+            details={"field": "column_id"},
+        )
     task = await TaskService(uow.session).create(
         CreateTaskCommand(
             project_id=payload.project_id,
@@ -174,6 +182,7 @@ async def create_task(
             # Todo campo do payload precisa ser repassado: o command tem default
             # e um campo esquecido e descartado em silencio.
             board_id=payload.board_id,
+            column_id=payload.column_id,
             status=payload.status,
             priority=payload.priority,
             start_date=payload.start_date,

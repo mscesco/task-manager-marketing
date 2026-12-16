@@ -77,6 +77,8 @@ class CreateTaskCommand:
     # Quadro da tarefa de topo; `None` = Quadro geral. Ignorado em subtarefa
     # (filha herda o quadro do pai).
     board_id: uuid.UUID | None = None
+    # Coluna do quadro da tarefa; vence `status`.
+    column_id: uuid.UUID | None = None
     status: TaskStatus = TaskStatus.BACKLOG
     priority: PriorityLevel = PriorityLevel.MEDIUM
     start_date: date | None = None
@@ -450,13 +452,6 @@ class TaskService:
             path=path,
             depth=depth,
         )
-        if command.status == TaskStatus.COMPLETED:
-            task.completed_at = datetime.now(UTC)  # type: ignore[assignment]
-
-        # Relogio do arquivamento.
-        if is_terminal(command.status):
-            task.terminal_since = datetime.now(UTC)  # type: ignore[assignment]
-
         # A coluna vem do status, resolvida antes do `add` (colunas NOT NULL).
         # Subtarefa herda o quadro do pai.
         if parent is not None:
@@ -500,6 +495,20 @@ class TaskService:
             task.column_id, task.status = await quadros.coluna_para_status(
                 board_id=task.board_id, status=command.status
             )
+
+        if command.column_id is not None:
+            ponte, semantica = await BoardRepository(self._session).coluna_no_quadro(
+                board_id=task.board_id, column_id=command.column_id
+            )
+            task.column_id = command.column_id
+            task.status = status_da_coluna(legacy_status=ponte, semantic=semantica)
+
+        # Pelo status efetivo (o da coluna), nao o pedido.
+        if task.status == TaskStatus.COMPLETED:
+            task.completed_at = datetime.now(UTC)  # type: ignore[assignment]
+        # Relogio do arquivamento.
+        if is_terminal(task.status):
+            task.terminal_since = datetime.now(UTC)  # type: ignore[assignment]
 
         self._repo.add(task)
         await self._session.flush()

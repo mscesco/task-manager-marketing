@@ -6,7 +6,7 @@ import { terminal, type Coluna } from "@/lib/coluna";
 
 type DragTask = Pick<
   Task,
-  "id" | "path" | "column_id" | "status" | "is_archived" | "subtask_done" | "subtask_total"
+  "id" | "path" | "column_id" | "is_archived" | "subtask_done" | "subtask_total"
 >;
 
 export interface DropPlan {
@@ -17,8 +17,8 @@ export interface DropPlan {
   completing: boolean;
   /** Virou concluída agora (a origem não era `DONE`): é a vez do confete. */
   celebrate: boolean;
-  /** Coluna e status de antes de cada subtarefa que a cascata mexe. */
-  cascaded: Map<string, { column: string; status: string }>;
+  /** Coluna de antes de cada subtarefa que a cascata mexe. */
+  cascaded: Map<string, string>;
   /** `subtask_done` da mãe antes de soltar; `null` = a tela não mexe no contador. */
   parentDone: { before: number | undefined } | null;
 }
@@ -49,14 +49,13 @@ export function planDrop<T extends DragTask>(
   if (!target) return null;
 
   const completing = target.semantic === "DONE";
-  // `"COMPLETED"` é seguro só aqui: a cascata do backend grava esse valor fixo.
-  const cascaded = new Map<string, { column: string; status: string }>();
+  const cascaded = new Map<string, string>();
   if (completing) {
     const prefix = task.path + ".";
     for (const t of tasks) {
       const col = columnOf(t.column_id);
       if (t.path.startsWith(prefix) && col && !terminal(col) && !t.is_archived) {
-        cascaded.set(t.id, { column: t.column_id, status: t.status });
+        cascaded.set(t.id, t.column_id);
       }
     }
   }
@@ -82,12 +81,12 @@ export function applyDrop<T extends DragTask>(tasks: readonly T[], plan: DropPla
             subtask_done: plan.completing ? t.subtask_total : t.subtask_done,
           }
         : { ...t, column_id: plan.to };
-    if (plan.cascaded.has(t.id)) return { ...t, column_id: plan.to, status: "COMPLETED" };
+    if (plan.cascaded.has(t.id)) return { ...t, column_id: plan.to };
     return t;
   });
 }
 
-/** Desfaz o otimista inteiro: coluna da mãe, contador, e coluna e status de cada subtarefa. */
+/** Desfaz o otimista inteiro: coluna da mãe, contador e coluna de cada subtarefa. */
 export function revertDrop<T extends DragTask>(tasks: readonly T[], plan: DropPlan): T[] {
   return tasks.map((t) => {
     if (t.id === plan.taskId)
@@ -95,6 +94,6 @@ export function revertDrop<T extends DragTask>(tasks: readonly T[], plan: DropPl
         ? { ...t, column_id: plan.from, subtask_done: plan.parentDone.before }
         : { ...t, column_id: plan.from };
     const before = plan.cascaded.get(t.id);
-    return before ? { ...t, column_id: before.column, status: before.status } : t;
+    return before ? { ...t, column_id: before } : t;
   });
 }

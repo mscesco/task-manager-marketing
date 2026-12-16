@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from typing import Final
 
-from app.db.models.enums import ColumnSemantic, TaskStatus
+from app.db.models.enums import TASK_STATUS_BY_SEMANTIC, ColumnSemantic, TaskStatus
 
 #: As semanticas terminais. Tem de concordar com `archival.TERMINAL_STATUSES` (ha teste).
 TERMINAL_SEMANTICS: Final[frozenset[ColumnSemantic]] = frozenset(
@@ -29,12 +29,7 @@ def avisa_prazo(*, semantic: ColumnSemantic, notify_deadline: bool) -> bool:
 
 #: Status de uma coluna sem `legacy_status` (coluna criada por gente). Fixo,
 #: independente de `is_default_target`, para responder ate em quadro malformado.
-STATUS_POR_SEMANTICA: Final[dict[ColumnSemantic, TaskStatus]] = {
-    ColumnSemantic.OPEN: TaskStatus.BACKLOG,
-    ColumnSemantic.IN_PROGRESS: TaskStatus.IN_PROGRESS,
-    ColumnSemantic.DONE: TaskStatus.COMPLETED,
-    ColumnSemantic.CANCELLED: TaskStatus.CANCELLED,
-}
+STATUS_POR_SEMANTICA: Final = TASK_STATUS_BY_SEMANTIC
 
 
 def status_da_coluna(

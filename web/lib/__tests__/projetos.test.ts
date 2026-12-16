@@ -14,7 +14,6 @@ function projeto(over: Partial<Project> & { id: string }): Project {
   return {
     title: `Projeto ${over.id}`,
     description: "",
-    status: "ACTIVE",
     status_id: null,
     status_option: null,
     start_date: null,

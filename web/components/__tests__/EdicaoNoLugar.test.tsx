@@ -332,7 +332,6 @@ function task(over: Partial<Task> = {}): Task {
     id: "t1",
     title: "Arte",
     description: "",
-    status: "BACKLOG",
     priority: "MEDIUM",
     start_date: null,
     due_date: null,

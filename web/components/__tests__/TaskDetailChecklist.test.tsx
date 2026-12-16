@@ -86,7 +86,6 @@ function task(over: Partial<Task> = {}): Task {
     id: "t1",
     title: "Tarefa",
     description: "",
-    status: "BACKLOG",
     priority: "MEDIUM",
     start_date: null,
     due_date: null,
@@ -199,7 +198,6 @@ describe("TaskDetail -- a checklist conta pela coluna", () => {
         parent_task_id: "pai",
         path: "pai.f1",
         depth: 1,
-        status: "BACKLOG",
         column_id: "col-done",
       }),
     ]);
@@ -218,7 +216,6 @@ describe("TaskDetail -- a checklist conta pela coluna", () => {
         parent_task_id: "pai",
         path: "pai.f1",
         depth: 1,
-        status: "BACKLOG",
         column_id: "col-done",
       }),
     ]);
@@ -291,7 +288,6 @@ describe("TaskDetail -- a checklist conta pela coluna", () => {
     vi.mocked(api.updateTask).mockResolvedValue({
       ...f,
       column_id: "col-done",
-      status: "COMPLETED",
     });
     montar([f]);
     await screen.findByText(/Subtarefas \(0\/1\)/);
@@ -407,7 +403,6 @@ describe("TaskDetail -- o badge sai da coluna", () => {
           title: "Mãe",
           path: "pai",
           // Par torto: o status diz BACKLOG, a coluna é `Planejado`.
-          status: "BACKLOG",
           column_id: "col-planejado",
         })}
       />
@@ -421,7 +416,7 @@ describe("TaskDetail -- o badge sai da coluna", () => {
    * A reserva: coluna fora da lista carregada (quadro sem alcance, coluna
    * apagada) cai no rótulo do status, e não em branco.
    */
-  it("coluna desconhecida cai no rótulo do status, e não em branco", async () => {
+  it("coluna desconhecida mostra reticências, e não em branco", async () => {
     render(
       <Pai
         inicial={[]}
@@ -429,13 +424,13 @@ describe("TaskDetail -- o badge sai da coluna", () => {
           id: "pai",
           title: "Mãe",
           path: "pai",
-          status: "IN_PROGRESS",
           column_id: "col-de-outro-quadro",
         })}
       />
     );
 
-    expect(await screen.findByText("Em Andamento")).toBeTruthy();
+    await screen.findByText(/Subtarefas/);
+    expect(screen.getByTitle("Mudar de coluna").textContent).toBe("…");
   });
 });
 
@@ -514,7 +509,6 @@ describe("TaskDetail -- a pílula de coluna abre e grava", () => {
     vi.mocked(api.updateTask).mockResolvedValue({
       ...salva,
       column_id: "col-done",
-      status: "COMPLETED",
     });
     montar([]);
     await screen.findByText(/Subtarefas/);
@@ -560,7 +554,6 @@ describe("TaskDetail -- a pílula de coluna abre e grava", () => {
     vi.mocked(api.updateTask).mockResolvedValue({
       ...salva,
       column_id: "col-done",
-      status: "COMPLETED",
     });
     montar([filha]);
     await screen.findByText("Filha");

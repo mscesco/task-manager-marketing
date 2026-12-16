@@ -41,7 +41,7 @@ async def _mk(db, ws, user, team, title):
     )
 
 
-def _set_terminal(task, *, status, completed_at=None, when):
+async def _set_terminal(db, task, *, status, completed_at=None, when):
     """Forca status + carimbos no passado. Atribuir updated_at explicito
     sobrescreve o onupdate ORM (que e ORM-side, nao trigger de banco).
 
@@ -54,7 +54,7 @@ def _set_terminal(task, *, status, completed_at=None, when):
     relogio -- ele planta o valor. Quem prova a escrita e
     `test_terminal_since_escrita_db.py`, e por isso ele existe separado.
     """
-    task.status = status
+    await f.put_in_status(db, task, status)
     task.completed_at = completed_at
     task.updated_at = when
     task.terminal_since = completed_at or when
@@ -66,13 +66,17 @@ async def test_varredura_arquiva_so_os_elegiveis(db) -> None:
     recente = NOW - timedelta(days=5)
 
     t_done_velha = await _mk(db, ws, user, team, "done velha")
-    _set_terminal(t_done_velha, status=TaskStatus.COMPLETED, completed_at=velho, when=velho)
+    await _set_terminal(
+        db, t_done_velha, status=TaskStatus.COMPLETED, completed_at=velho, when=velho
+    )
 
     t_done_recente = await _mk(db, ws, user, team, "done recente")
-    _set_terminal(t_done_recente, status=TaskStatus.COMPLETED, completed_at=recente, when=recente)
+    await _set_terminal(
+        db, t_done_recente, status=TaskStatus.COMPLETED, completed_at=recente, when=recente
+    )
 
     t_cancel_velha = await _mk(db, ws, user, team, "cancel velha")
-    _set_terminal(t_cancel_velha, status=TaskStatus.CANCELLED, when=velho)
+    await _set_terminal(db, t_cancel_velha, status=TaskStatus.CANCELLED, when=velho)
 
     t_ativa = await _mk(db, ws, user, team, "ativa")
     # fica BACKLOG (default) -- nunca elegivel.
@@ -100,7 +104,7 @@ async def test_isolamento_entre_workspaces(db) -> None:
     velho = NOW - timedelta(days=40)
 
     t_b = await _mk(db, ws_b, user_b, team_b, "b")
-    _set_terminal(t_b, status=TaskStatus.COMPLETED, completed_at=velho, when=velho)
+    await _set_terminal(db, t_b, status=TaskStatus.COMPLETED, completed_at=velho, when=velho)
     await db.flush()
 
     with acting_as(**ctx_a):  # agindo so no WS-A

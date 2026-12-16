@@ -209,7 +209,6 @@ class ProjectStatusService:
             .where(Project.status_id == origem.id)
             .values(
                 status_id=destino.id,
-                status=derived_legacy(destino.legacy_status, destino.semantic),
                 completed_at=(
                     func.coalesce(Project.completed_at, datetime.now(UTC)) if feito else None
                 ),
