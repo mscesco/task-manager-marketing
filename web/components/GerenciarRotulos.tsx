@@ -22,6 +22,7 @@ import {
 } from "@/lib/api";
 import { CORES_DE_OPCAO, NOME_DA_COR, corDaOpcao } from "@/lib/baseTable";
 import { SEMANTICAS, type ColumnSemantic } from "@/lib/coluna";
+import { useConfirm } from "@/components/ConfirmDialog";
 
 const ROTULO_DO_SIGNIFICADO = new Map(SEMANTICAS.map((s) => [s.key, s.label]));
 
@@ -143,6 +144,7 @@ function LinhaDeRotulo({
   onTrocou: (novo: ProjectLabel | null) => void;
   onErro: (msg: string) => void;
 }) {
+  const [confirm, confirmDialog] = useConfirm();
   const [texto, setTexto] = useState(rotulo.name);
   const [ocupado, setOcupado] = useState(false);
 
@@ -167,11 +169,16 @@ function LinhaDeRotulo({
   async function apagar() {
     const efeito =
       usos === 0
-        ? ""
+        ? undefined
         : kind === "categories"
-          ? `\n\n${usos === 1 ? "1 projeto fica" : `${usos} projetos ficam`} sem categoria.`
-          : `\n\nEla sai de ${usos === 1 ? "1 projeto" : `${usos} projetos`}.`;
-    if (!window.confirm(`Apagar a ${nome} “${rotulo.name}”?${efeito}`)) return;
+          ? `${usos === 1 ? "1 projeto fica" : `${usos} projetos ficam`} sem categoria.`
+          : `Ela sai de ${usos === 1 ? "1 projeto" : `${usos} projetos`}.`;
+    const ok = await confirm({
+      title: `Apagar a ${nome} “${rotulo.name}”?`,
+      body: efeito,
+      confirmLabel: `Apagar ${nome}`,
+    });
+    if (!ok) return;
     setOcupado(true);
     try {
       await deleteProjectLabel(kind, rotulo.id);
@@ -184,6 +191,7 @@ function LinhaDeRotulo({
 
   return (
     <li className="flex items-center gap-2">
+      {confirmDialog}
       <span
         aria-hidden
         className="size-3 shrink-0 rounded-full"
@@ -363,6 +371,7 @@ function LinhaDeStatus({
   onMudar: (patch: { name?: string; color?: BaseOptionColor; position?: number }) => void;
   onApagar: (destino?: string) => void;
 }) {
+  const [confirm, confirmDialog] = useConfirm();
   const [texto, setTexto] = useState(opcao.name);
   // Status em uso pergunta para onde vão os projetos antes de apagar.
   const [escolhendoDestino, setEscolhendoDestino] = useState(false);
@@ -375,16 +384,17 @@ function LinhaDeStatus({
     else setTexto(opcao.name);
   }
 
-  function apagar() {
+  async function apagar() {
     if (usos > 0) {
       setEscolhendoDestino(true);
       return;
     }
-    if (window.confirm(`Apagar o status “${opcao.name}”?`)) onApagar();
+    if (await confirm({ title: `Apagar o status “${opcao.name}”?`, confirmLabel: "Apagar status" })) onApagar();
   }
 
   return (
     <li className="flex flex-col gap-1.5">
+      {confirmDialog}
       {/* No celular o nome fica numa linha e os controles quebram para a de baixo. */}
       <div className="flex flex-wrap items-center gap-2">
         <span aria-hidden className="size-3 shrink-0 rounded-full" style={{ background: corDaOpcao(opcao.color) }} />

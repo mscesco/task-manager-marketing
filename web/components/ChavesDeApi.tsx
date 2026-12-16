@@ -18,6 +18,7 @@ import {
 } from "@/lib/api";
 import { dataParaTela } from "@/lib/baseTable";
 import { dataHoraCurta, diaNoWorkspace } from "@/lib/prazo";
+import { useConfirm } from "@/components/ConfirmDialog";
 
 const VALIDADES: { dias: ApiKeyDays; rotulo: string }[] = [
   { dias: 30, rotulo: "30 dias" },
@@ -27,6 +28,7 @@ const VALIDADES: { dias: ApiKeyDays; rotulo: string }[] = [
 ];
 
 export default function ChavesDeApi() {
+  const [confirm, confirmDialog] = useConfirm();
   const avisar = useAvisar();
   const [chaves, setChaves] = useState<ApiKey[] | null>(null);
   const [criando, setCriando] = useState(false);
@@ -42,7 +44,12 @@ export default function ChavesDeApi() {
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   async function revogar(k: ApiKey) {
-    if (!window.confirm(`Revogar a chave “${k.name}”?\n\nO que usa esta chave para de funcionar na hora.`)) return;
+    const ok = await confirm({
+      title: `Revogar a chave “${k.name}”?`,
+      body: "O que usa esta chave para de funcionar na hora.",
+      confirmLabel: "Revogar chave",
+    });
+    if (!ok) return;
     try {
       await revokeApiKey(k.id);
       setChaves((l) => l && l.filter((x) => x.id !== k.id));
@@ -55,6 +62,7 @@ export default function ChavesDeApi() {
 
   return (
     <div className="flex flex-col gap-4">
+      {confirmDialog}
       <div className="flex flex-wrap items-start gap-3">
         <p className="muted m-0 max-w-[620px] flex-1 text-sm">
           Use uma chave para chamar a API por fora: n8n, planilhas, scripts. Ela age como você,

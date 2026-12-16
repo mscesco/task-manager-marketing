@@ -8,8 +8,8 @@
 //     ela que ensina o próximo passo;
 //   - o time padrão é o TIME ATIVO, e não a primeira raiz da lista.
 
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 
 import FormulariosPage from "@/app/formularios/page";
 import type { Formulario, Team } from "@/lib/api";
@@ -101,10 +101,6 @@ function montar(
   } as never);
   render(<FormulariosPage />);
 }
-
-beforeEach(() => {
-  vi.spyOn(window, "confirm").mockReturnValue(true);
-});
 
 afterEach(() => {
   cleanup();
@@ -300,8 +296,8 @@ describe("Formulários -- publicar e excluir", () => {
     // contrário.
     montar();
     fireEvent.click(await screen.findByText("Excluir"));
-    const texto = vi.mocked(window.confirm).mock.calls[0][0] as string;
-    expect(texto).toMatch(/NÃO são apagadas/i);
+    const caixa = await screen.findByRole("dialog", { name: /Excluir o formulário/ });
+    expect(caixa.textContent).toMatch(/NÃO são apagadas/i);
   });
 
   it("⚠️ e avisa quando o que vai sair do ar está PUBLICADO", async () => {
@@ -309,15 +305,16 @@ describe("Formulários -- publicar e excluir", () => {
     // derruba um endereço que pode estar num cartaz.
     montar([formulario({ is_published: true })]);
     fireEvent.click(await screen.findByText("Excluir"));
-    expect(vi.mocked(window.confirm).mock.calls[0][0] as string).toMatch(
-      /PUBLICADO/
-    );
+    const caixa = await screen.findByRole("dialog", { name: /Excluir o formulário/ });
+    expect(caixa.textContent).toMatch(/PUBLICADO/);
   });
 
   it("cancelar a confirmação não chama a API", async () => {
-    vi.spyOn(window, "confirm").mockReturnValue(false);
     montar();
     fireEvent.click(await screen.findByText("Excluir"));
+    const caixa = await screen.findByRole("dialog", { name: /Excluir o formulário/ });
+    fireEvent.click(within(caixa).getByRole("button", { name: "Cancelar" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(api.apagarFormulario).not.toHaveBeenCalled();
   });
 });

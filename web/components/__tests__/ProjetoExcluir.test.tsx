@@ -7,8 +7,8 @@
 //   - cancelar a confirmação não chama a API;
 //   - confirmar chama e sai da página com `replace`, não `push`.
 
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 
 import PaginaDoProjeto from "@/app/projetos/[id]/page";
 import type { Project } from "@/lib/api";
@@ -106,9 +106,10 @@ async function abrirEdicao() {
   fireEvent.click(await screen.findByLabelText("Editar projeto"));
 }
 
-beforeEach(() => {
-  vi.spyOn(window, "confirm").mockReturnValue(true);
-});
+/** O diálogo de confirmação da tela (o botão de confirmar tem o mesmo rótulo). */
+async function caixaDeExcluir() {
+  return screen.findByRole("dialog", { name: /Excluir o projeto/ });
+}
 
 afterEach(() => {
   cleanup();
@@ -154,10 +155,11 @@ describe("Projeto -- excluir", () => {
   });
 
   it("cancelar a confirmação não chama a API", async () => {
-    vi.spyOn(window, "confirm").mockReturnValue(false);
     montar();
     await abrirEdicao();
     fireEvent.click(screen.getByText("Excluir projeto"));
+    fireEvent.click(within(await caixaDeExcluir()).getByRole("button", { name: "Cancelar" }));
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: /Excluir o projeto/ })).toBeNull());
     expect(api.deleteProject).not.toHaveBeenCalled();
   });
 
@@ -168,8 +170,7 @@ describe("Projeto -- excluir", () => {
     montar();
     await abrirEdicao();
     fireEvent.click(screen.getByText("Excluir projeto"));
-    const texto = vi.mocked(window.confirm).mock.calls[0][0] as string;
-    expect(texto).toMatch(/tarefas dele NÃO são apagadas/i);
+    expect((await caixaDeExcluir()).textContent).toMatch(/tarefas dele NÃO são apagadas/i);
   });
 
   it("confirmar exclui e SAI da página com `replace`", async () => {
@@ -179,6 +180,7 @@ describe("Projeto -- excluir", () => {
     montar();
     await abrirEdicao();
     fireEvent.click(screen.getByText("Excluir projeto"));
+    fireEvent.click(within(await caixaDeExcluir()).getByRole("button", { name: "Excluir projeto" }));
 
     await waitFor(() => expect(api.deleteProject).toHaveBeenCalledWith("p1"));
     // ⚠️ Mesma coisa ao excluir: sai para a lista DO TIME do projeto.
@@ -191,6 +193,7 @@ describe("Projeto -- excluir", () => {
     montar();
     await abrirEdicao();
     fireEvent.click(screen.getByText("Excluir projeto"));
+    fireEvent.click(within(await caixaDeExcluir()).getByRole("button", { name: "Excluir projeto" }));
 
     expect(await screen.findByRole("alert")).toBeTruthy();
     expect(screen.getByText(/não pode excluir este projeto/i)).toBeTruthy();

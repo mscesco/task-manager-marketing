@@ -3,7 +3,7 @@
  * e o que ele manda para a API em cada gesto.
  */
 
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import GerenciarRotulos from "@/components/GerenciarRotulos";
@@ -87,12 +87,13 @@ describe("GerenciarRotulos", () => {
   });
 
   it("apagar pergunta antes, dizendo quantos projetos ficam sem a categoria", async () => {
-    const confirmar = vi.spyOn(window, "confirm").mockReturnValue(true);
     vi.mocked(api.deleteProjectLabel).mockResolvedValue(undefined);
     montar(new Map([["c1", 3]]));
     fireEvent.click(await screen.findByRole("button", { name: "Apagar a categoria Eventos" }));
 
-    expect(confirmar.mock.calls[0][0]).toContain("3 projetos ficam sem categoria");
+    const caixa = await screen.findByRole("dialog", { name: "Apagar a categoria “Eventos”?" });
+    expect(caixa.textContent).toContain("3 projetos ficam sem categoria");
+    fireEvent.click(within(caixa).getByRole("button", { name: "Apagar categoria" }));
     await waitFor(() => expect(api.deleteProjectLabel).toHaveBeenCalledWith("categories", "c1"));
     await waitFor(() =>
       expect(screen.queryByRole("textbox", { name: "Nome da categoria Eventos" })).toBeNull(),
@@ -100,9 +101,11 @@ describe("GerenciarRotulos", () => {
   });
 
   it("recusar a confirmação não apaga", async () => {
-    vi.spyOn(window, "confirm").mockReturnValue(false);
     montar();
     fireEvent.click(await screen.findByRole("button", { name: "Apagar a tag Feira" }));
+    const caixa = await screen.findByRole("dialog", { name: "Apagar a tag “Feira”?" });
+    fireEvent.click(within(caixa).getByRole("button", { name: "Cancelar" }));
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Apagar a tag “Feira”?" })).toBeNull());
     expect(api.deleteProjectLabel).not.toHaveBeenCalled();
   });
 });
