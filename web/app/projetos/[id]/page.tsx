@@ -5,6 +5,7 @@ import { Columns3, LayoutDashboard, Pencil, X } from "lucide-react";
 import AppShell from "@/components/AppShell";
 import Board from "@/components/Board";
 import CaixaDeDialogo from "@/components/CaixaDeDialogo";
+import { useConfirm } from "@/components/ConfirmDialog";
 import { useAvisar } from "@/components/Toasts";
 import PageHeader from "@/components/PageHeader";
 import ResumoDoProjeto from "@/components/ResumoDoProjeto";
@@ -60,6 +61,7 @@ export default function ProjetoPage() {
 function Projeto() {
   const params = useParams();
   const id = String(params.id);
+  const [confirm, confirmDialog] = useConfirm();
   const [project, setProject] = useState<Project | null>(null);
   useDocumentTitle(project?.title);
   const [erro, setErro] = useState<string | null>(null);
@@ -111,11 +113,11 @@ function Projeto() {
 
   async function excluir() {
     // O soft delete marca só o projeto: as tarefas continuam e perdem a tag.
-    const ok = window.confirm(
-      `Excluir o projeto “${project!.title}”?\n\n` +
-        "As tarefas dele NÃO são apagadas: elas continuam no quadro e passam " +
-        "a ficar sem projeto.",
-    );
+    const ok = await confirm({
+      title: `Excluir o projeto “${project!.title}”?`,
+      body: "As tarefas dele NÃO são apagadas: elas continuam no quadro e passam a ficar sem projeto.",
+      confirmLabel: "Excluir projeto",
+    });
     if (!ok) return;
     setErroExcluir(null);
     setExcluindo(true);
@@ -241,6 +243,7 @@ function Projeto() {
 
   return (
     <div>
+      {confirmDialog}
       {/* O "voltar" fica acima do cabeçalho: é navegação, não conteúdo. */}
       <a
         href={listaDoTime}
@@ -305,6 +308,7 @@ function EditPanel({
   falhouLinks: boolean;
   onRecarregarLinks: () => void;
 }) {
+  const [confirm, confirmDialog] = useConfirm();
   const [title, setTitle] = useState(project.title);
   // Os links salvam no mesmo botão, só se a lista mudou (`linksMudaram`). O
   // rascunho nasce da lista salva; `null` enquanto ela não chega.
@@ -370,9 +374,9 @@ function EditPanel({
     startDate !== (project.start_date ?? "") ||
     dueDate !== (project.due_date ?? "") ||
     linksParaEnviar(links, rascunhoLinks) !== null;
-  function pedirFechar() {
+  async function pedirFechar() {
     if (salvando) return;
-    if (mudou && !window.confirm("Descartar as alterações do projeto?")) return;
+    if (mudou && !(await confirm({ title: "Descartar as alterações do projeto?", confirmLabel: "Descartar" }))) return;
     onCancel();
   }
 
@@ -401,6 +405,8 @@ function EditPanel({
   }
 
   return (
+    <>
+    {confirmDialog}
     <CaixaDeDialogo
       ariaLabel="Editar projeto"
       largura={640}
@@ -533,6 +539,7 @@ function EditPanel({
       </div>
     </div>
     </CaixaDeDialogo>
+    </>
   );
 }
 

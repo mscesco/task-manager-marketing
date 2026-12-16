@@ -12,19 +12,6 @@ function chave(formId: string): string {
   return `${PREFIXO}:${formId || "_"}`;
 }
 
-/** A chave global antiga, que ninguém lê mais. */
-const CHAVE_V1 = "fazae:rascunho-solicitacao:v1";
-
-/** Apaga o rascunho da chave global antiga, que nunca expiraria sozinho
- *  (a expiração só roda na leitura). Chamada a cada leitura. */
-function aposentaOAntigo(): void {
-  try {
-    window.localStorage.removeItem(CHAVE_V1);
-  } catch {
-    /* storage bloqueado: rascunho é conveniência, nunca derruba a tela */
-  }
-}
-
 export type RascunhoSolicitacao = {
   salvoEm: number;
   ident: Record<string, string>;
@@ -39,7 +26,6 @@ export type RascunhoSolicitacao = {
 /** Lê o rascunho. Devolve null se não existe, expirou ou está corrompido. */
 export function lerRascunho(formId: string): RascunhoSolicitacao | null {
   if (typeof window === "undefined") return null; // SSR
-  aposentaOAntigo();
   try {
     const bruto = window.localStorage.getItem(chave(formId));
     if (!bruto) return null;

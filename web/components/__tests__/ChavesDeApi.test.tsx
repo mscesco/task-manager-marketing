@@ -3,7 +3,7 @@
  * uma vez só, e revogar tira da lista.
  */
 
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import ChavesDeApi from "@/components/ChavesDeApi";
@@ -74,10 +74,12 @@ describe("ChavesDeApi", () => {
   it("revogar pergunta e tira da lista", async () => {
     vi.mocked(api.listApiKeys).mockResolvedValue([LOOKER]);
     vi.mocked(api.revokeApiKey).mockResolvedValue();
-    vi.spyOn(window, "confirm").mockReturnValue(true);
     render(<ChavesDeApi />);
 
     fireEvent.click(await screen.findByRole("button", { name: "Revogar a chave Looker" }));
+    const caixa = await screen.findByRole("dialog", { name: "Revogar a chave “Looker”?" });
+    expect(within(caixa).getByText(/para de funcionar na hora/)).toBeTruthy();
+    fireEvent.click(within(caixa).getByRole("button", { name: "Revogar chave" }));
     await waitFor(() => expect(api.revokeApiKey).toHaveBeenCalledWith("k1"));
     await waitFor(() => expect(screen.queryByText("Looker")).toBeNull());
   });

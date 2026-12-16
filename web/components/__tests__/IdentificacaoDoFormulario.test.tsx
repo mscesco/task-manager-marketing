@@ -82,8 +82,6 @@ afterEach(() => {
 describe("o rascunho local", () => {
   // A chave é por formulário: `selecionadas` guarda slug de seção, e restaurar
   // o rascunho de outro formulário deixaria a tela em branco.
-  const CHAVE_ANTIGA = "fazae:rascunho-solicitacao:v1";
-
   function gravar(chave: string, dados: object) {
     window.localStorage.setItem(
       chave,
@@ -100,20 +98,6 @@ describe("o rascunho local", () => {
     });
     montar();
     // O banner de "continuar" não aparece: a gaveta é por formulário.
-    expect(screen.queryByText(/Continuar de onde parei/i)).toBeNull();
-  });
-
-  it("⚠️ a chave ANTIGA e global é APAGADA, e não é oferecida", () => {
-    // Ela não sabe de qual formulário veio, então não dá para migrá-la; e só a
-    // leitura avalia a expiração, então ignorada ficaria no navegador para sempre.
-    gravar(CHAVE_ANTIGA, {
-      ident: { nome: "Maria" },
-      selecionadas: ["arte"],
-      valores: {},
-      passo: 2,
-    });
-    montar();
-    expect(window.localStorage.getItem(CHAVE_ANTIGA)).toBeNull();
     expect(screen.queryByText(/Continuar de onde parei/i)).toBeNull();
   });
 

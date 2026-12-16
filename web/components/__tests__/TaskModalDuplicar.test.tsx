@@ -341,7 +341,7 @@ describe("TaskModal -- modo duplicar", () => {
     expect(idOrigem).toBe(ORIGEM.id);
     expect(payload.include_subtasks).toBe(true);
     // Não existe "leve sem responsáveis": se voltar ao payload, a subtarefa órfã volta.
-    expect(payload.include_assignees).toBeUndefined();
+    expect("include_assignees" in payload).toBe(false);
     // Nada pendente -> nada a decidir -> as duas chaves saem vazias.
     expect(payload.subtask_assignees).toEqual({});
     expect(payload.skip_subtasks).toEqual([]);

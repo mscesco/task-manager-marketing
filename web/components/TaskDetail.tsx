@@ -70,7 +70,6 @@ import {
   PRIORITY_COLOR,
   STATUSES,
   STATUS_TEXT,
-  deadlineTone,
   DEADLINE_COLOR,
   dataHoraBR,
 } from "@/lib/status";
@@ -748,11 +747,15 @@ export default function TaskDetail({
   const nomeProjetoAtual = projetoAtual ? projects.get(projetoAtual) ?? null : null;
   // Sobre o eco, e nao `task.due_date`, que fica velho por um instante apos
   // salvar.
-  const dueTone = deadlineTone(prazoAtual, task.status, task.is_archived, horaAtual);
+  // Pela coluna, como o cartao, a lista e o calendario.
+  const colunaPorId = new Map((colunas ?? []).map((c) => [c.id, c]));
+  const colunaDaTarefa = colunaPorId.get(task.column_id);
+  const dueTone = colunaDaTarefa
+    ? deadlineTonePorColuna(colunaDaTarefa, prazoAtual, task.is_archived, horaAtual)
+    : null;
   // Arquivada nao conta na checklist (aparece apagada so com
   // `mostrarArquivadas`). Linhas e conta saem da mesma chamada, senao divergem.
   // Sem colunas a conta da 0; o render espera `colunas`.
-  const colunaPorId = new Map((colunas ?? []).map((c) => [c.id, c]));
   const {
     linhas: linhasSub,
     concluidas,

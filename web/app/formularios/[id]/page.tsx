@@ -18,6 +18,7 @@ import Loading from "@/components/Loading";
 import { useAvisar } from "@/components/Toasts";
 import { withTeam } from "@/lib/activeTeam";
 import { useDocumentTitle } from "@/lib/useDocumentTitle";
+import { useConfirm } from "@/components/ConfirmDialog";
 import {
   ApiError,
   apagarPergunta,
@@ -550,6 +551,7 @@ function Secao({
   agir: (o_que: () => Promise<unknown>) => Promise<boolean>;
   aoMover: (passo: number) => void;
 }) {
+  const [confirm, confirmDialog] = useConfirm();
   const [editando, setEditando] = useState(false);
   const [titulo, setTitulo] = useState(secao.title);
   const [emoji, setEmoji] = useState(secao.emoji);
@@ -560,14 +562,14 @@ function Secao({
   const perguntas = ordenadasPorPosicao(secao.questions);
 
   async function excluir() {
-    const ok = window.confirm(
-      `Excluir a seção “${secao.title}”?\n\n` +
-        (perguntas.length > 0
-          ? `As ${perguntas.length} perguntas dela vão junto.\n\n`
-          : "") +
-        "Os pedidos que já chegaram por esta seção NÃO são apagados — eles " +
-        "continuam na fila com as respostas que foram dadas."
-    );
+    const ok = await confirm({
+      title: `Excluir a seção “${secao.title}”?`,
+      body: [
+        ...(perguntas.length > 0 ? [`As ${perguntas.length} perguntas dela vão junto.`] : []),
+        "Os pedidos que já chegaram por esta seção NÃO são apagados: eles continuam na fila com as respostas que foram dadas.",
+      ],
+      confirmLabel: "Excluir seção",
+    });
     if (!ok) return;
     await agir(() => apagarSecao(secao.id));
   }
@@ -582,6 +584,7 @@ function Secao({
         overflow: "hidden",
       }}
     >
+      {confirmDialog}
       <header
         style={{
           display: "flex",
@@ -821,6 +824,7 @@ function Pergunta({
   agir: (o_que: () => Promise<unknown>) => Promise<boolean>;
   aoMover: (passo: number) => void;
 }) {
+  const [confirm, confirmDialog] = useConfirm();
   const [aberta, setAberta] = useState(false);
   const avisar = useAvisar();
 
@@ -842,7 +846,7 @@ function Pergunta({
       );
       return;
     }
-    if (!window.confirm(`Excluir a pergunta “${pergunta.label}”?`)) return;
+    if (!(await confirm({ title: `Excluir a pergunta “${pergunta.label}”?`, confirmLabel: "Excluir pergunta" }))) return;
     await agir(() => apagarPergunta(pergunta.id));
   }
 
@@ -855,6 +859,7 @@ function Pergunta({
         marginBottom: 8,
       }}
     >
+      {confirmDialog}
       <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
         <span style={{ fontSize: 14, minWidth: 0 }}>{pergunta.label}</span>
         <span className="muted" style={{ fontSize: 11.5 }}>
