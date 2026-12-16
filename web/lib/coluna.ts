@@ -73,6 +73,24 @@ export const CORES_DE_COLUNA: readonly string[] = [
   "var(--status-blocked-dot)",
 ];
 
+// O par de texto de cada cor de `CORES_DE_COLUNA`: o `--*-dot` reprova AA
+// como texto e como fundo sob --on-chroma (Badge solid).
+const TEXTO_DA_COR: Readonly<Record<string, string>> = {
+  "var(--status-backlog-dot)": "var(--status-backlog-text)",
+  "var(--status-planned-dot)": "var(--status-planned-text)",
+  "var(--status-progress-dot)": "var(--status-progress-text)",
+  "var(--status-review-dot)": "var(--status-review-text)",
+  "var(--status-external-dot)": "var(--violet)",
+  "var(--status-done-dot)": "var(--teal)",
+  "var(--status-cancel-dot)": "var(--status-cancel-text)",
+  "var(--status-blocked-dot)": "var(--status-blocked-text)",
+};
+
+/** Cor de texto (e de fundo de Badge) que combina com a cor da coluna. */
+export function corDeTextoDaColuna(coluna: Pick<Coluna, "color"> | undefined): string {
+  return (coluna && TEXTO_DA_COR[coluna.color]) || "var(--text-soft)";
+}
+
 /** Esta coluna cobra prazo? Terminal nunca avisa, independente da flag (`board_semantics.avisa_prazo`). */
 export function avisaPrazo(coluna: Coluna): boolean {
   if (terminal(coluna)) return false;

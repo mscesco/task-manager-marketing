@@ -22,8 +22,7 @@ import {
   ApiError,
   type Task,
 } from "@/lib/api";
-import { STATUSES, STATUS_TEXT } from "@/lib/status";
-import { rotuloDeColuna, type OrigemDaColuna } from "@/lib/coluna";
+import { corDeTextoDaColuna, rotuloDeColuna, type Coluna, type OrigemDaColuna } from "@/lib/coluna";
 import { mensagemExclusao } from "@/lib/exclusao";
 
 import Loading from "@/components/Loading";
@@ -34,14 +33,6 @@ import Paginacao from "@/components/Paginacao";
 // segundo caminho de exclusão duplicaria as regras de confirmação e permissão.
 
 const PAGE_SIZE = 30;
-
-// Reserva do badge quando a coluna da tarefa não está na lista carregada
-// (outro quadro, coluna apagada ou colunas ainda a caminho).
-const STATUS_LABEL: Record<string, string> = Object.fromEntries(
-  STATUSES.map((s) => [s.key, s.label])
-);
-// A cor do badge vem de STATUS_TEXT: STATUSES[].color é token de traço e reprova AA como texto.
-const STATUS_COLOR: Record<string, string> = STATUS_TEXT;
 
 export default function ArquivadasPage() {
   return (
@@ -84,7 +75,7 @@ function Arquivadas() {
     // `null` de propósito: esta tela usa só o `indice`, que é de todos os quadros.
     quadroGeralComIndice(null)
       .then(({ indice: ix }) => setIndice(ix))
-      // Falha em silêncio: o badge cai na reserva por status.
+      // Falha em silêncio: o badge mostra "—".
       .catch(() => setIndice(new Map()));
   }, []);
 
@@ -191,6 +182,7 @@ function Arquivadas() {
                 <LinhaArquivada
                   key={t.id}
                   t={t}
+                  coluna={indice?.get(t.column_id)?.coluna}
                   rotuloDaColuna={rotuloDeColuna(indice?.get(t.column_id))}
                   projeto={t.project_id ? projectNames.get(t.project_id) ?? null : null}
                   responsaveis={(t.assignee_ids ?? []).map((id) => ({ id, nome: members.get(id)?.name ?? "" }))}
@@ -265,6 +257,7 @@ function Arquivadas() {
 
 function LinhaArquivada({
   t,
+  coluna,
   rotuloDaColuna,
   projeto,
   responsaveis,
@@ -272,10 +265,9 @@ function LinhaArquivada({
   onAbrir,
 }: {
   t: Task;
-  /**
-   * `Quadro · Coluna`, ou só a coluna quando a tarefa mora no quadro geral.
-   * `null` é normal aqui (quadro fora do alcance ou apagado): cai na reserva por status.
-   */
+  /** A coluna da tarefa; `undefined` se o quadro está fora do alcance ou apagado. */
+  coluna: Coluna | undefined;
+  /** `Quadro · Coluna`, ou só a coluna quando a tarefa mora no quadro geral. */
   rotuloDaColuna: string | null;
   /** Nome do projeto, se a tarefa tem um e o mapa já chegou. */
   projeto: string | null;
@@ -292,7 +284,7 @@ function LinhaArquivada({
     setBusy(true);
     setErro(null);
     try {
-      await reactivateTask(t.id);
+      await reactivateTask(t);
       onReativou();
     } catch (e) {
       const a = e as ApiError;
@@ -331,10 +323,8 @@ function LinhaArquivada({
           )}
         </td>
         <td className="px-3 py-2 align-middle">
-          <Badge tone="soft" size="sm" color={STATUS_COLOR[t.status]}>
-            {/* Nome da coluna, ou o rótulo do status. A cor vem de `STATUS_TEXT`:
-                `coluna.color` é token de traço e reprova AA como texto. */}
-            {rotuloDaColuna ?? STATUS_LABEL[t.status] ?? t.status}
+          <Badge tone="soft" size="sm" color={corDeTextoDaColuna(coluna)}>
+            {rotuloDaColuna ?? "—"}
           </Badge>
         </td>
         <td className="whitespace-nowrap px-3 py-2 align-middle text-ink-soft">
@@ -382,7 +372,7 @@ function LinhaArquivada({
             {confirmar && (
               <div className="flex flex-wrap items-center gap-2.5">
                 <span className="muted text-sm">
-                  Reativar <strong>{t.title}</strong>? Volta ao quadro em <strong>Backlog</strong>.
+                  Reativar <strong>{t.title}</strong>? Volta ao quadro, na coluna onde as tarefas novas entram.
                 </span>
                 <button className="btn btn-primary" onClick={reativar} disabled={busy} style={{ padding: "4px 12px", fontSize: 12 }}>
                   {busy ? "…" : "Reativar"}

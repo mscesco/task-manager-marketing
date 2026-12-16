@@ -264,7 +264,7 @@ describe("minhas-tarefas -- fiacao da tela", () => {
     expect(screen.queryByText("Tarefa em andamento")).toBeNull();
 
     resolver({
-      items: [item({ id: "t1", title: "Tarefa em andamento", status: "IN_PROGRESS" })],
+      items: [item({ id: "t1", title: "Tarefa em andamento" })],
       total: 1,
       truncated: false,
     });
@@ -305,7 +305,7 @@ describe("minhas-tarefas -- fiacao da tela", () => {
   // ------------------------------------------------------------------ 1c
   it("⚠️ os chips sao as colunas do quadro, na ordem dele, mesmo sem tarefa minha nelas", async () => {
     // Só uma tarefa, em andamento: Concluído e Cancelado aparecem mesmo assim.
-    montarApi([item({ id: "t1", title: "Em andamento", status: "IN_PROGRESS", column_id: "col-progress" })]);
+    montarApi([item({ id: "t1", title: "Em andamento", column_id: "col-progress" })]);
 
     render(<MinhasTarefasPage />);
     await waitFor(() => {
@@ -324,8 +324,8 @@ describe("minhas-tarefas -- fiacao da tela", () => {
 
   it("⚠️ desligar uma coluna esconde as tarefas dela, e a escolha volta ao reabrir a tela", async () => {
     const tarefas = [
-      item({ id: "t1", title: "Em andamento", status: "IN_PROGRESS", column_id: "col-progress" }),
-      item({ id: "t3", title: "Cancelada", status: "CANCELLED", column_id: "col-cancel" }),
+      item({ id: "t1", title: "Em andamento", column_id: "col-progress" }),
+      item({ id: "t3", title: "Cancelada", column_id: "col-cancel" }),
     ];
     montarApi(tarefas);
 
@@ -390,9 +390,9 @@ describe("minhas-tarefas -- fiacao da tela", () => {
     // ⚠️ Afirma os DOIS lados: a concluida some E as outras ficam. Um teste
     // que so afirmasse "nao aparece a concluida" passaria com a tela vazia.
     montarApi([
-      item({ id: "t1", title: "Em andamento", status: "IN_PROGRESS", column_id: "col-progress" }),
-      item({ id: "t2", title: "Ja concluida", status: "COMPLETED", column_id: "col-done" }),
-      item({ id: "t3", title: "Cancelada", status: "CANCELLED", column_id: "col-cancel" }),
+      item({ id: "t1", title: "Em andamento", column_id: "col-progress" }),
+      item({ id: "t2", title: "Ja concluida", column_id: "col-done" }),
+      item({ id: "t3", title: "Cancelada", column_id: "col-cancel" }),
     ]);
 
     render(<MinhasTarefasPage />);
@@ -408,8 +408,8 @@ describe("minhas-tarefas -- fiacao da tela", () => {
   it("o botao Todos religa as concluidas", async () => {
     // O padrão esconde, mas a pessoa consegue ver.
     montarApi([
-      item({ id: "t1", title: "Em andamento", status: "IN_PROGRESS", column_id: "col-progress" }),
-      item({ id: "t2", title: "Ja concluida", status: "COMPLETED", column_id: "col-done" }),
+      item({ id: "t1", title: "Em andamento", column_id: "col-progress" }),
+      item({ id: "t2", title: "Ja concluida", column_id: "col-done" }),
     ]);
 
     render(<MinhasTarefasPage />);
@@ -496,7 +496,6 @@ describe("minhas-tarefas -- o kanban le colunas da API", () => {
       item({
         id: "t1",
         title: "Card teimoso",
-        status: "COMPLETED",
         column_id: "col-progress",
       }),
     ]);

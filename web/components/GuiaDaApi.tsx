@@ -72,6 +72,10 @@ export default function GuiaDaApi({ irPara }: { irPara: (aba: "chaves" | "refere
   -H "Authorization: Bearer tm_SUA_CHAVE" \\
   -H "Content-Type: application/json" \\
   -d '{"title": "Post do vestibular", "team_id": "ID_DO_TIME", "assignee_ids": ["ID_DA_PESSOA"]}'`}</Codigo>
+        <p className="muted m-0 text-xs">
+          Sem coluna, a tarefa entra onde as novas entram (no quadro padrão, Backlog). Para nascer em outra,
+          mande também <code>column_id</code>, de uma coluna do quadro dela.
+        </p>
         <p className="m-0">
           Criar a partir de um modelo (a tarefa e as subtarefas, com os prazos contados de{" "}
           <code>base_date</code>, que sem valor é hoje). Os modelos estão em{" "}
@@ -87,6 +91,10 @@ export default function GuiaDaApi({ irPara }: { irPara: (aba: "chaves" | "refere
   -H "Authorization: Bearer tm_SUA_CHAVE" \\
   -H "Content-Type: application/json" \\
   -d '{"column_id": "ID_DA_COLUNA"}'`}</Codigo>
+        <p className="muted m-0 text-xs">
+          O campo <code>status</code> de tarefas e de projetos vai sair: para tarefa use <code>column_id</code>{" "}
+          (ou <code>semantic</code> para filtrar); para projeto, <code>status_id</code>.
+        </p>
       </Secao>
 
       <Secao titulo="4. Solicitações">

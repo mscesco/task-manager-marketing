@@ -31,14 +31,13 @@ type T = {
   id: string;
   path: string;
   column_id: string;
-  status: string;
   is_archived: boolean;
   subtask_done?: number;
   subtask_total?: number;
 };
 
 function t(id: string, path: string, column_id: string, over: Partial<T> = {}): T {
-  return { id, path, column_id, status: "BACKLOG", is_archived: false, ...over };
+  return { id, path, column_id, is_archived: false, ...over };
 }
 
 // Mãe com 4 subtarefas carregadas: só a aberta e a em andamento cascateiam.
@@ -46,10 +45,10 @@ const MAE = t("mae", "mae", "fazendo", { subtask_done: 1, subtask_total: 4 });
 const LOTE: T[] = [
   MAE,
   t("aberta", "mae.aberta", "aberta"),
-  t("neta", "mae.aberta.neta", "fazendo", { status: "IN_PROGRESS" }),
+  t("neta", "mae.aberta.neta", "fazendo"),
   t("arquivada", "mae.arquivada", "aberta", { is_archived: true }),
-  t("feita", "mae.feita", "feita", { status: "COMPLETED" }),
-  t("cancelada", "mae.cancelada", "cancelada", { status: "CANCELLED" }),
+  t("feita", "mae.feita", "feita"),
+  t("cancelada", "mae.cancelada", "cancelada"),
   t("prima", "maeX.prima", "aberta"),
 ];
 
@@ -60,7 +59,7 @@ describe("planDrop", () => {
   it("soltar em DONE cascateia só as subtarefas não terminais e não arquivadas", () => {
     const p = plano("feita")!;
     expect([...p.cascaded.keys()]).toEqual(["aberta", "neta"]);
-    expect(p.cascaded.get("neta")).toEqual({ column: "fazendo", status: "IN_PROGRESS" });
+    expect(p.cascaded.get("neta")).toBe("fazendo");
   });
 
   it("fora de DONE não há cascata", () => {
@@ -98,8 +97,8 @@ describe("applyDrop", () => {
     const depois = applyDrop(LOTE, plano("feita")!);
     const byId = new Map(depois.map((x) => [x.id, x]));
     expect(byId.get("mae")).toMatchObject({ column_id: "feita", subtask_done: 4 });
-    expect(byId.get("aberta")).toMatchObject({ column_id: "feita", status: "COMPLETED" });
-    expect(byId.get("neta")).toMatchObject({ column_id: "feita", status: "COMPLETED" });
+    expect(byId.get("aberta")).toMatchObject({ column_id: "feita" });
+    expect(byId.get("neta")).toMatchObject({ column_id: "feita" });
     // Fora da cascata, intocadas.
     for (const id of ["arquivada", "feita", "cancelada", "prima"])
       expect(byId.get(id)).toBe(LOTE.find((x) => x.id === id));

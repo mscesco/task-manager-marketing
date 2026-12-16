@@ -264,7 +264,7 @@ export type Task = {
   team_id: string | null;
   title: string;
   description: string;
-  status: string;
+  // Sem `status`: a API ainda o manda, derivado da coluna, mas ele vai sair (Spec 071).
   priority: string;
   position: number;
   depth: number;
@@ -953,13 +953,12 @@ export async function createTask(input: TaskCreateInput): Promise<Task> {
 }
 
 // ---- Edição: PATCH parcial, só os campos presentes mudam. project_id/parent_task_id vão por /move.
-// O backend ajusta completed_at ao entrar/sair de COMPLETED.
+// O backend ajusta completed_at ao entrar/sair da coluna de conclusão.
 
 export type TaskUpdateInput = {
   title?: string;
   description?: string;
   priority?: string;
-  status?: string;
   /**
    * `body: input` inteiro: aqui declarar basta. `null` limpa, `undefined` não mexe (`""` = 422).
    * O backend recusa `start_date > due_date` (422), conferindo o estado final.
@@ -968,10 +967,7 @@ export type TaskUpdateInput = {
   due_date?: string | null;
   /** `null` limpa, `undefined` não mexe. Apagar o `due_date` de tarefa com hora volta 422: limpe os dois. */
   due_time?: string | null;
-  /**
-   * Move de coluna; o servidor deriva o status. Exclusivo com `status` (os dois = 422).
-   * O front não calcula o status resultante: leia a resposta.
-   */
+  /** Move de coluna, no quadro da própria tarefa. */
   column_id?: string;
 };
 
@@ -1398,11 +1394,16 @@ export async function listArchivedTasks(params: {
   });
 }
 
-// Reativar = voltar pra BACKLOG e depois desarquivar. A ordem importa: se o unarchive falhar,
-// BACKLOG+arquivada não é re-arquivada pela varredura.
-export async function reactivateTask(id: string): Promise<Task> {
-  await updateTask(id, { status: "BACKLOG" });
-  return unarchiveTask(id);
+// Reativar = voltar para a coluna aberta padrão do quadro e depois desarquivar. A ordem importa:
+// se o unarchive falhar, aberta+arquivada não é re-arquivada pela varredura.
+export async function reactivateTask(task: Pick<Task, "id" | "board_id">): Promise<Task> {
+  const { colunas } = await getBoard(task.board_id);
+  const aberta =
+    colunas.find((c) => c.semantic === "OPEN" && c.is_default_target) ??
+    colunas.find((c) => c.semantic === "OPEN");
+  if (!aberta) throw new ApiError(422, "Este quadro não tem coluna aberta para onde devolver a tarefa.");
+  await updateTask(task.id, { column_id: aberta.id });
+  return unarchiveTask(task.id);
 }
 
 // Soft-delete em cascata (task, subárvore e comentários). `cascade_count` = filhas apagadas junto.
@@ -1424,8 +1425,6 @@ export type Project = {
   id: string;
   title: string;
   description: string;
-  /** Derivado de `status_option`; a tela lê o `status_option`. */
-  status: ProjectStatus;
   status_id: string | null;
   status_option: ProjectStatusOption | null;
   start_date: string | null;

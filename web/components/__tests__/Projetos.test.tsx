@@ -59,7 +59,6 @@ function projeto(over: Partial<Project> & { id: string; title: string }): Projec
   // Literal completo, sem `as`: o `as` cala o `tsc` sobre campo inexistente.
   return {
     description: "",
-    status: "PLANNING",
     status_id: null,
     status_option: null,
     start_date: null,

@@ -69,7 +69,6 @@ function task(over: Partial<Task> & { id: string; title: string }): Task {
     parent_task_id: null,
     team_id: RAIZ,
     description: "briefing",
-    status: "IN_PROGRESS",
     priority: "HIGH",
     position: 0,
     depth: 0,

@@ -706,7 +706,7 @@ function Minhas() {
       >
         <span
           aria-hidden
-          title={rotuloDe(t) ?? t.status}
+          title={rotuloDe(t) ?? undefined}
           style={{
             width: 4, height: 36, borderRadius: 4, flexShrink: 0,
             background: col?.color ?? "var(--border)",
@@ -725,9 +725,9 @@ function Minhas() {
           </div>
           {/* `minWidth: 0`: deixa os filhos encolherem em vez de empurrar a faixa. */}
           <div style={{ display: "flex", gap: 8, marginTop: 3, flexWrap: "wrap", alignItems: "center", minWidth: 0 }}>
-            {/* Tag com quadro e coluna de origem; sem rótulo, cai no status. */}
+            {/* Tag com quadro e coluna de origem. */}
             <span className="muted" style={{ fontSize: 12, flexShrink: 0 }}>
-              {rotuloDe(t) ?? t.status}
+              {rotuloDe(t) ?? "—"}
             </span>
             {projeto && (
               // Projeto em etiqueta neutra, cortada com reticências; `title` mostra o nome inteiro.

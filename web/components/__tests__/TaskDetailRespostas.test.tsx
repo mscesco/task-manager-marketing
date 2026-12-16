@@ -46,7 +46,6 @@ const TASK: Task = {
   id: "t1",
   title: "KV da Black",
   description: "",
-  status: "BACKLOG",
   priority: "MEDIUM",
   start_date: null,
   due_date: null,

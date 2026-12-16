@@ -7,7 +7,7 @@ import type { ReactNode, CSSProperties } from "react";
  * - tone:   solid | soft | outline | neutral
  * - size:   sm (11px) | md (12px)
  * - weight: normal | semibold | bold
- * - color:  cor dinâmica (PRIORITY_COLOR/STATUS_TEXT) p/ solid|soft|outline.
+ * - color:  cor dinâmica (PRIORITY_COLOR, corDeTextoDaColuna) p/ solid|soft|outline.
  *           Aplicado via `style` inline — cor de runtime não vira utilitário,
  *           e de quebra evita conflito de classes do Tailwind.
  *
