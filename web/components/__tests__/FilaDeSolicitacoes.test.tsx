@@ -45,7 +45,7 @@ vi.mock("@/lib/api", async (importOriginal) => {
     listarEnvios: vi.fn(),
     aprovarSolicitacao: vi.fn(),
     rejeitarSolicitacao: vi.fn(),
-    marcarTarefaCriada: vi.fn(),
+    unlinkSolicitationTask: vi.fn(),
     andarSolicitacao: vi.fn(),
     criarTarefaDaSolicitacao: vi.fn(),
   };
@@ -67,7 +67,6 @@ function item(over: Partial<BatchItem> = {}): BatchItem {
     review_note: null,
     reviewed_at: null,
     task_created_at: null,
-    task_ref: null,
     task_id: null,
     task_title: null,
     ...over,
@@ -350,7 +349,8 @@ describe("o andamento de um pedido ACEITO", () => {
     montar([item({ status: "IN_PROGRESS" })]);
     await abrirOCard();
     expect(await screen.findByText("Criar tarefa")).toBeTruthy();
-    expect(screen.getByText("Já criei — só marcar")).toBeTruthy();
+    // Marcar sem tarefa ligada saiu (16/12): só o "Criar tarefa" liga.
+    expect(screen.queryByText("Já criei — só marcar")).toBeNull();
   });
 });
 
@@ -410,19 +410,19 @@ describe("criar a tarefa a partir do pedido", () => {
     expect(document.querySelector('a[href="/tarefa/t-1"]')).toBeNull();
   });
 
-  it("⚠️ marcação ANTIGA, só com `task_ref` de texto, continua aparecendo", async () => {
-    // Marcações antigas moram só no `task_ref`, sem id: é o único rastro delas.
+  it("⚠️ marcação ANTIGA, feita sem tarefa, continua marcada (só a data)", async () => {
+    // As 37 de produção (16/12) ficam marcadas: não voltam a pedir "Criar tarefa".
     montar([
       item({
-        status: "APPROVED",
+        status: "DONE",
         task_created_at: "2026-07-22T10:00:00Z",
         task_id: null,
         task_title: null,
-        task_ref: "quadro do Design",
       }),
     ]);
     await abrirOCard();
-    expect(await screen.findByText(/quadro do Design/)).toBeTruthy();
+    expect(await screen.findByText(/Tarefa criada em/)).toBeTruthy();
+    expect(screen.queryByText("Criar tarefa")).toBeNull();
   });
 });
 

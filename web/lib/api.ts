@@ -2163,7 +2163,6 @@ export type Solicitacao = {
   reviewed_by_user_id: string | null;
   reviewed_at: string | null;
   task_created_at: string | null;
-  task_ref: string | null;
   created_at: string;
 };
 
@@ -2541,8 +2540,6 @@ export type BatchItem = {
   review_note: string | null;
   reviewed_at: string | null;
   task_created_at: string | null;
-  /** Legado: texto livre das marcações antigas. Ver `task_id`. */
-  task_ref: string | null;
   /** A tarefa vinculada. `task_title` vem `null` quando ela foi apagada. */
   task_id: string | null;
   task_title: string | null;
@@ -2621,14 +2618,11 @@ export async function criarTarefaDaSolicitacao(
   );
 }
 
-export async function marcarTarefaCriada(
-  id: string,
-  created: boolean,
-  taskRef?: string
-): Promise<Solicitacao> {
+/** Solta a tarefa da solicitação: ela volta a "aprovada sem tarefa". */
+export async function unlinkSolicitationTask(id: string): Promise<Solicitacao> {
   return api<Solicitacao>(`/api/v1/solicitacoes/${id}/tarefa`, {
     method: "POST",
-    body: { created, task_ref: taskRef ?? null },
+    body: { created: false },
   });
 }
 

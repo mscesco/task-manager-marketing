@@ -20,7 +20,6 @@ function item(over: Partial<BatchItem> = {}): BatchItem {
     review_note: null,
     reviewed_at: null,
     task_created_at: null,
-    task_ref: null,
     task_id: null,
     task_title: null,
     ...over,
