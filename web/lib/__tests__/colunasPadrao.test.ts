@@ -1,10 +1,6 @@
 /**
- * Paridade: as regras por COLUNA respondem igual às regras por STATUS nas 8
- * colunas padrão. Sai junto com `deadlineTone` por status quando a última
- * chamada (em `components/TaskDetail.tsx`) migrar para `deadlineTonePorColuna`.
- *
- * Não prova nada sobre coluna criada por gente: ali as regras por status não
- * servem de referência.
+ * As 8 colunas que todo quadro recebe ao nascer: qual cobra prazo e qual marca
+ * "parada". Bloqueado é a única em que a semântica sozinha erraria.
  *
  * Relógio fake: `deadlineDays` e `diasParadoPorColuna` chamam `new Date()`.
  * Meio-dia LOCAL de propósito, para a virada de dia não depender do fuso.
@@ -12,18 +8,14 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { deadlineTone } from "@/lib/status";
 import {
-  semanticasPadrao,
   deadlineTonePorColuna,
   diasParadoPorColuna,
   type Coluna,
 } from "@/lib/coluna";
 
-const HOJE = "2026-06-25";
 const ONTEM = "2026-06-24";
-const DAQUI_A_MUITO = "2026-12-31";
-const PARADA_HA_MUITO = "2026-06-01T12:00:00Z"; // 24 dias antes de HOJE
+const PARADA_HA_MUITO = "2026-06-01T12:00:00Z"; // 24 dias antes de 25/06/2026
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -98,50 +90,7 @@ function c(
 
 // ---------------------------------------------------------------------------
 
-describe("deadlineTone — paridade caso a caso", () => {
-  // Três prazos, não um. Um prazo só provaria a paridade em UM ramo da
-  // função; o silenciamento por coluna terminal só aparece com prazo vencido,
-  // e o `null` "sem alerta" só aparece com prazo distante.
-  for (const { status, coluna } of PADRAO) {
-    it(`${status}: vencido responde igual`, () => {
-      expect(deadlineTonePorColuna(coluna, ONTEM, false)).toBe(
-        deadlineTone(ONTEM, status, false)
-      );
-    });
-
-    it(`${status}: vence hoje responde igual`, () => {
-      expect(deadlineTonePorColuna(coluna, HOJE, false)).toBe(
-        deadlineTone(HOJE, status, false)
-      );
-    });
-
-    it(`${status}: prazo distante responde igual`, () => {
-      expect(deadlineTonePorColuna(coluna, DAQUI_A_MUITO, false)).toBe(
-        deadlineTone(DAQUI_A_MUITO, status, false)
-      );
-    });
-
-    it(`${status}: arquivada responde igual`, () => {
-      expect(deadlineTonePorColuna(coluna, ONTEM, true)).toBe(
-        deadlineTone(ONTEM, status, true)
-      );
-    });
-  }
-});
-
-// ---------------------------------------------------------------------------
-
-describe("o filtro padrão das telas que juntam quadros", () => {
-  it("esconde só Feito; Cancelado continua aparecendo", () => {
-    expect([...semanticasPadrao()].sort()).toEqual(["CANCELLED", "IN_PROGRESS", "OPEN"]);
-  });
-});
-
-// ---------------------------------------------------------------------------
-
-describe("controle — a paridade não passa por vacuidade", () => {
-  // Se as duas implementações devolvessem `null` sempre, a paridade passaria
-  // sem provar nada. Estes afirmam que há sinal de verdade.
+describe("as 8 colunas padrão", () => {
   it("alguma coluna padrão realmente alerta prazo vencido", () => {
     const alertam = PADRAO.filter(
       (p) => deadlineTonePorColuna(p.coluna, ONTEM, false) === "overdue"

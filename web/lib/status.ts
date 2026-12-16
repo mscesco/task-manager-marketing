@@ -79,25 +79,6 @@ export function deadlineDays(dueDate: string): number {
   return Math.round((due - hoje) / 86400000);
 }
 
-export function deadlineTone(
-  dueDate: string | null | undefined,
-  status: string,
-  isArchived: boolean,
-  /** Ausente = sem hora. */
-  dueTime?: string | null
-): DeadlineTone {
-  if (!dueDate || isArchived) return null;
-  // Concluida/cancelada/bloqueada -> sem alerta (nao ha o que agir no prazo).
-  if (status === "COMPLETED" || status === "CANCELLED" || status === "BLOCKED") {
-    return null;
-  }
-  // "Atrasou?" vem sempre de `estaAtrasada`, como em `deadlineTonePorColuna`.
-  if (estaAtrasada(dueDate, dueTime, agoraNoWorkspace())) return "overdue";
-  const dias = deadlineDays(dueDate);
-  if (dias <= 2) return "soon";
-  return null;
-}
-
 // Data absoluta do prazo, com a hora quando existe: "19/08/2026 18:00".
 // O backend devolve `HH:MM:SS`, daí o `slice(0, 5)`.
 export function dataHoraBR(

@@ -15,7 +15,6 @@ import {
   dataHoraBR,
   deadlineLabel,
   paradaLabel,
-  deadlineTone,
 } from "@/lib/status";
 import {
   avisaPrazo,
@@ -39,53 +38,37 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-describe("deadlineTone: quando NAO alertar", () => {
+// `coluna` e `ANDAMENTO` estão mais abaixo; os `it` só rodam depois do módulo inteiro.
+describe("deadlineTonePorColuna: quando NAO alertar", () => {
   it("sem prazo definido", () => {
-    expect(deadlineTone(null, "IN_PROGRESS", false)).toBeNull();
-    expect(deadlineTone(undefined, "IN_PROGRESS", false)).toBeNull();
+    expect(deadlineTonePorColuna(ANDAMENTO, null, false)).toBeNull();
+    expect(deadlineTonePorColuna(ANDAMENTO, undefined, false)).toBeNull();
   });
 
   it("tarefa arquivada, mesmo vencida", () => {
-    expect(deadlineTone(ONTEM, "IN_PROGRESS", true)).toBeNull();
+    expect(deadlineTonePorColuna(ANDAMENTO, ONTEM, true)).toBeNull();
   });
 
-  it.each(["COMPLETED", "CANCELLED", "BLOCKED"])(
-    "status %s nao alerta (espelha _STATUS_SEM_AVISO do backend)",
-    (status) => {
-      expect(deadlineTone(ONTEM, status, false)).toBeNull();
-    }
-  );
+  it("coluna sem aviso de prazo (o Bloqueado do quadro padrão), mesmo vencida", () => {
+    expect(deadlineTonePorColuna(coluna("IN_PROGRESS", false), ONTEM, false)).toBeNull();
+  });
 
   it("prazo distante (3 dias) nao alerta", () => {
-    expect(deadlineTone(EM_3_DIAS, "IN_PROGRESS", false)).toBeNull();
+    expect(deadlineTonePorColuna(ANDAMENTO, EM_3_DIAS, false)).toBeNull();
   });
 });
 
-describe("deadlineTone: quando alertar", () => {
+describe("deadlineTonePorColuna: quando alertar", () => {
   it("vencida -> overdue", () => {
-    expect(deadlineTone(ONTEM, "IN_PROGRESS", false)).toBe("overdue");
+    expect(deadlineTonePorColuna(ANDAMENTO, ONTEM, false)).toBe("overdue");
   });
 
   it.each([HOJE, AMANHA, EM_2_DIAS])("vence em ate 2 dias (%s) -> soon", (d) => {
-    expect(deadlineTone(d, "IN_PROGRESS", false)).toBe("soon");
+    expect(deadlineTonePorColuna(ANDAMENTO, d, false)).toBe("soon");
   });
 
-  it.each(["BACKLOG", "PLANNED", "IN_PROGRESS", "IN_REVIEW"])(
-    "status aberto %s alerta normalmente",
-    (status) => {
-      expect(deadlineTone(ONTEM, status, false)).toBe("overdue");
-    }
-  );
-
-  // "Aprovação externa" NÃO pausa o prazo: cliente lento não para o
-  // cronômetro do time. O backend faz o mesmo; silenciar só no front faria as
-  // duas metades divergirem.
-  it("EXTERNAL_APPROVAL vencida -> overdue", () => {
-    expect(deadlineTone(ONTEM, "EXTERNAL_APPROVAL", false)).toBe("overdue");
-  });
-
-  it("EXTERNAL_APPROVAL vencendo -> soon", () => {
-    expect(deadlineTone(AMANHA, "EXTERNAL_APPROVAL", false)).toBe("soon");
+  it("coluna aberta (OPEN) alerta como a de andamento", () => {
+    expect(deadlineTonePorColuna(coluna("OPEN"), ONTEM, false)).toBe("overdue");
   });
 });
 

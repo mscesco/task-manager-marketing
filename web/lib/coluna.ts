@@ -126,11 +126,6 @@ export function diasParadoPorColuna(
   return dias;
 }
 
-/** O filtro padrão das telas que juntam quadros: tudo menos o que foi feito. */
-export function semanticasPadrao(): Set<ColumnSemantic> {
-  return new Set(SEMANTICAS.map((s) => s.key).filter((k) => k !== "DONE"));
-}
-
 /**
  * A coluna de `destino` equivalente a `coluna`, que pode ser de outro quadro:
  *   1. mesma coluna (`id` igual);
