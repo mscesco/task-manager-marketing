@@ -45,7 +45,6 @@ describe("duplicateTask: o corpo que realmente sai", () => {
       team_id: "team-crm",
       assignee_ids: ["u-ana"],
       include_subtasks: true,
-      include_assignees: false,
       subtask_assignees: { s1: ["u-ana"] },
       skip_subtasks: ["s2"],
     });
@@ -58,7 +57,6 @@ describe("duplicateTask: o corpo que realmente sai", () => {
       team_id: "team-crm",
       assignee_ids: ["u-ana"],
       include_subtasks: true,
-      include_assignees: false,
       subtask_assignees: { s1: ["u-ana"] },
       skip_subtasks: ["s2"],
     });
@@ -76,7 +74,6 @@ describe("duplicateTask: o corpo que realmente sai", () => {
       team_id: null,
       assignee_ids: [],
       include_subtasks: false,
-      include_assignees: true,
       subtask_assignees: {},
       skip_subtasks: [],
     });

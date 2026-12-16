@@ -2,7 +2,7 @@
 // busca, e as ações de triagem. O que se prende é "o componente DESENHA o dado
 // que veio", e não só "o dado chega ao componente".
 
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 
 import SolicitacoesPage from "@/app/solicitacoes/page";
@@ -109,10 +109,6 @@ function montar(itens: BatchItem[] = [item()]) {
   });
   render(<SolicitacoesPage />);
 }
-
-beforeEach(() => {
-  vi.spyOn(window, "confirm").mockReturnValue(true);
-});
 
 afterEach(() => {
   cleanup();

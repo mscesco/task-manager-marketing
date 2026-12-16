@@ -8,6 +8,7 @@ import {
 } from "@/lib/coluna";
 import { soleRootTeam } from "@/lib/rootTeams";
 import type { AchadoDaBusca, CorpoDoMover, PreviaDoMover } from "@/lib/moverTarefa";
+import type { ExportChoices } from "@/lib/exportarTarefas";
 import type { Permission } from "@/lib/permissions.generated";
 
 // Cliente único do backend: URL base, token, 401 (refresh) e o 409 de troca de senha.
@@ -312,7 +313,6 @@ export type TaskListResponse = {
 export async function listTasks(params: {
   page?: number;
   size?: number;
-  status?: string;
   project_id?: string;
   parent_task_id?: string;
   include_archived?: boolean;
@@ -327,7 +327,6 @@ export async function listTasks(params: {
   const q = new URLSearchParams();
   q.set("page", String(params.page ?? 1));
   q.set("size", String(params.size ?? 100));
-  if (params.status) q.set("status", params.status);
   if (params.project_id) q.set("project_id", params.project_id);
   if (params.parent_task_id) q.set("parent_task_id", params.parent_task_id);
   if (params.root_only) q.set("root_only", "true");
@@ -393,7 +392,6 @@ export async function listAllTasks(
   params: {
     project_id?: string;
     include_archived?: boolean;
-    status?: string;
     // Com `root_only` subtarefa não viaja; contadores e filtros vêm prontos em `subtask_*`/`subtree_assignee_ids`.
     root_only?: boolean;
     q?: string;
@@ -887,8 +885,6 @@ export type TaskDuplicateInput = {
   /** Responsaveis do PAI, ja revisados no modal. */
   assignee_ids?: string[];
   include_subtasks?: boolean;
-  /** Obsoleto: o backend ainda aceita, mas o modal não manda. Mandar `false` reabre a subtarefa órfã. */
-  include_assignees?: boolean;
   /** Chaves = ids de subtarefa direta da origem; ausentes herdam. Lista vazia = 422 (use `skip_subtasks`). */
   subtask_assignees?: Record<string, string[]>;
   /** Subtarefas diretas que NAO vao. Leva a subarvore delas junto. */
@@ -920,7 +916,6 @@ export async function duplicateTask(
         team_id: input.team_id ?? null,
         assignee_ids: input.assignee_ids ?? [],
         include_subtasks: input.include_subtasks ?? false,
-        include_assignees: input.include_assignees ?? true,
         // Corpo montado campo a campo: campo novo em `TaskDuplicateInput` precisa de linha aqui.
         subtask_assignees: input.subtask_assignees ?? {},
         skip_subtasks: input.skip_subtasks ?? [],
@@ -1532,13 +1527,11 @@ export async function listProjects(
     teamId: string | null;
     page?: number;
     size?: number;
-    status?: ProjectStatus;
   }
 ): Promise<ProjectListResponse> {
   const q = new URLSearchParams();
   q.set("page", String(params.page ?? 1));
   q.set("size", String(params.size ?? 100));
-  if (params.status) q.set("status", params.status);
   if (params.teamId) q.set("team_id", params.teamId);
   return api<ProjectListResponse>(`/api/v1/projects?${q.toString()}`);
 }
@@ -1547,7 +1540,6 @@ export async function listProjects(
 export async function listAllProjects(
   params: {
     teamId: string | null;
-    status?: ProjectStatus;
   }
 ): Promise<{ items: Project[]; total: number; truncated: boolean }> {
   const pageSize = 100;
@@ -3083,6 +3075,37 @@ export async function exportDashboard(
   }
   const s = q.toString();
   await downloadFile(`/api/v1/dashboard/export${s ? `?${s}` : ""}`, "painel.xlsx");
+}
+
+/** As tarefas em planilha, com os campos escolhidos (Spec 070). */
+export async function exportTasks(
+  filters: {
+    teamId: string | null;
+    assigneeId: string | null;
+    period: { start: string; end: string } | null;
+  },
+  c: ExportChoices
+): Promise<void> {
+  const q = new URLSearchParams();
+  if (filters.teamId) q.set("under_team_id", filters.teamId);
+  if (filters.assigneeId) q.set("assignee_id", filters.assigneeId);
+  q.set("scope", c.scope);
+  // Em "todas em aberto" o período não vale; em "por período" e "do painel", sim.
+  if (filters.period && c.scope !== "open") {
+    q.set("start", filters.period.start);
+    q.set("end", filters.period.end);
+  }
+  if (c.scope === "period") {
+    q.set("date_field", c.dateField);
+    q.set("done", String(c.done));
+  }
+  q.set("subtasks", String(c.subtasks));
+  for (const f of c.fields) q.append("fields", f);
+  q.set("comments", c.comments);
+  q.set("format", c.format);
+  // O link de cada tarefa aponta para onde a tela está aberta.
+  if (c.fields.includes("link")) q.set("origin", window.location.origin);
+  await downloadFile(`/api/v1/dashboard/export/tasks?${q}`, `tarefas.${c.format}`);
 }
 
 // ---- Base: planilha.

@@ -1264,30 +1264,27 @@ describe("Board -- quadro avulso", () => {
 
   it("⚠️ sair do modo com pendencias AVISA antes de descartar", async () => {
     // Sair descarta o lote; a coluna criada some porque nunca existiu no servidor.
-    const confirmar = vi
-      .spyOn(window, "confirm")
-      .mockReturnValue(false);
     comAvulso([]);
     render(<Board acoesDoQuadro={null} boardId={AVULSO} title="Campanhas" podeEditarColunas podeApagarColunas />);
     fireEvent.click(await screen.findByLabelText("Editar colunas"));
     fireEvent.click(screen.getByLabelText("Apagar Em Revisão"));
     fireEvent.click(screen.getByText("Sair"));
 
-    expect(confirmar).toHaveBeenCalled();
+    // O aviso é o diálogo da tela; Cancelar mantém o modo de edição.
+    const caixa = await screen.findByRole("dialog", { name: /Descartar as alterações das colunas/ });
+    fireEvent.click(within(caixa).getByRole("button", { name: "Cancelar" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(screen.getByText("Modo edição")).toBeTruthy();
-    confirmar.mockRestore();
   });
 
   it("sair SEM pendencias nao pergunta nada", async () => {
-    const confirmar = vi.spyOn(window, "confirm").mockReturnValue(true);
     comAvulso([]);
     render(<Board acoesDoQuadro={null} boardId={AVULSO} title="Campanhas" podeEditarColunas podeApagarColunas />);
     fireEvent.click(await screen.findByLabelText("Editar colunas"));
     fireEvent.click(screen.getByText("Sair"));
 
-    expect(confirmar).not.toHaveBeenCalled();
-    expect(screen.queryByText("Modo edição")).toBeNull();
-    confirmar.mockRestore();
+    await waitFor(() => expect(screen.queryByText("Modo edição")).toBeNull());
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 
   it("⚠️ manda o board_id do quadro em que a pessoa esta", async () => {

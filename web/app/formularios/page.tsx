@@ -11,6 +11,7 @@ import Badge from "@/components/Badge";
 import PageHeader from "@/components/PageHeader";
 import { useActiveTeam, useActiveTeamId } from "@/lib/useActiveTeam";
 import Loading from "@/components/Loading";
+import { useConfirm } from "@/components/ConfirmDialog";
 import {
   ApiError,
   apagarFormulario,
@@ -32,6 +33,7 @@ export default function FormulariosPage() {
 }
 
 function Formularios() {
+  const [confirm, confirmDialog] = useConfirm();
   const [itens, setItens] = useState<Formulario[] | null>(null);
   const [times, setTimes] = useState<Team[]>([]);
   const [erro, setErro] = useState<string | null>(null);
@@ -132,14 +134,14 @@ function Formularios() {
   async function apagar(f: Formulario) {
     // O soft delete marca só o formulário: as solicitações continuam na fila e
     // legíveis, porque cada uma guarda o texto das perguntas que respondeu.
-    const ok = window.confirm(
-      `Excluir o formulário “${f.title}”?\n\n` +
-        "As solicitações que já chegaram por ele NÃO são apagadas: continuam " +
-        "na fila, com as respostas que foram dadas.\n\n" +
-        (f.is_published
-          ? "⚠️ Ele está PUBLICADO — o endereço sai do ar imediatamente."
-          : "")
-    );
+    const ok = await confirm({
+      title: `Excluir o formulário “${f.title}”?`,
+      body: [
+        "As solicitações que já chegaram por ele NÃO são apagadas: continuam na fila, com as respostas que foram dadas.",
+        ...(f.is_published ? ["⚠️ Ele está PUBLICADO: o endereço sai do ar imediatamente."] : []),
+      ],
+      confirmLabel: "Excluir formulário",
+    });
     if (!ok) return;
     setOcupado(f.id);
     setErro(null);
@@ -160,6 +162,7 @@ function Formularios() {
 
   return (
     <div>
+      {confirmDialog}
       <PageHeader
         /* O nome do time diz que a lista está recortada. */
         title={nomeDoTimeAtivo ? `Formulários · ${nomeDoTimeAtivo}` : "Formulários"}

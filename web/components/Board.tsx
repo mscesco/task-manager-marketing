@@ -4,6 +4,7 @@
 import { useFecharAoClicarForaDe } from "@/lib/useCliqueFora";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
+import { useConfirm } from "@/components/ConfirmDialog";
 import { Plus, Search, SlidersHorizontal } from "lucide-react";
 import { agoraNoWorkspace, estaAtrasada } from "@/lib/prazo";
 import {
@@ -131,6 +132,7 @@ export default function Board({
   /** Desenhado abaixo do cabeçalho, antes das colunas (ex.: meta do projeto). */
   abaixoDoCabecalho?: ReactNode;
 }) {
+  const [confirm, confirmDialog] = useConfirm();
   const [tasks, setTasks] = useState<Task[] | null>(null);
   // Quadros que quem olha alcança; `null` = carregando, e nenhuma coluna é desenhada até chegar.
   const [quadros, setQuadros] = useState<Quadro[] | null>(null);
@@ -712,14 +714,16 @@ export default function Board({
     setErroLote(null);
   }
 
-  function fecharEdicao() {
+  async function fecharEdicao() {
     // Sair é cancelar: avisa antes de descartar pendências.
     if (
       rascunho &&
       temPendencias(rascunho, colunas) &&
-      !window.confirm(
-        "Você tem alterações que ainda não foram aplicadas. Descartar?",
-      )
+      !(await confirm({
+        title: "Descartar as alterações das colunas?",
+        body: "Você tem alterações que ainda não foram aplicadas.",
+        confirmLabel: "Descartar",
+      }))
     ) {
       return;
     }
@@ -1043,6 +1047,7 @@ export default function Board({
 
   return (
     <div>
+      {confirmDialog}
       {/* No modo de edição a barra troca de conteúdo: busca, filtro e criar tarefa saem. */}
       {modoEdicao ? (
         <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 18, flexWrap: "wrap" }}>

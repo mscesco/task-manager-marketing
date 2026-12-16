@@ -2,6 +2,7 @@
 // Modal de criar (sem `duplicarDe`) e duplicar (com `duplicarDe`) tarefa; editar é no `TaskDetail`.
 
 import { useEffect, useMemo, useRef, useState, type CSSProperties, useCallback } from "react";
+import { useConfirm } from "@/components/ConfirmDialog";
 import { Plus, X } from "lucide-react";
 import {
   createTask,
@@ -250,11 +251,14 @@ export default function TaskModal({
       .finally(() => setRootResolvido(true));
   }, [open, newTaskTeam?.teamId]);
 
+  const fecharRef = useRef(fechar);
+  fecharRef.current = fechar;
   useEffect(() => {
     if (!open) return;
     function onKey(e: KeyboardEvent) {
       // `defaultPrevented`: Esc já usado por um menu de dentro (ver TaskDetail).
-      if (e.key === "Escape" && !saving && !e.defaultPrevented) fechar();
+      // Pela ref: o `fechar` desta renderização ainda acha o formulário vazio.
+      if (e.key === "Escape" && !saving && !e.defaultPrevented) fecharRef.current();
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -452,14 +456,15 @@ export default function TaskModal({
   const podeSalvarTudo = motivoFinal === null;
 
   // Antes do `if (!open)`: hook não pode vir depois de return condicional.
+  const [confirm, confirmDialog] = useConfirm();
   const scrimProps = useFecharAoClicarFora(fechar);
   useWarnBeforeUnload(open && sujo && !saving);
 
   if (!open) return null;
 
-  function fechar() {
+  async function fechar() {
     if (saving) return;
-    if (sujo && !window.confirm("Descartar a tarefa que você estava criando?")) return;
+    if (sujo && !(await confirm({ title: "Descartar a tarefa que você estava criando?", confirmLabel: "Descartar" }))) return;
     onClose();
   }
 
@@ -650,6 +655,7 @@ export default function TaskModal({
         );
 
   return (
+    <>
     <div
       // Arrastar para selecionar texto e soltar aqui não fecha. Ver `lib/useCliqueFora.ts`.
       {...scrimProps}
@@ -1179,5 +1185,7 @@ export default function TaskModal({
         </div>
       </form>
     </div>
+    {confirmDialog}
+    </>
   );
 }

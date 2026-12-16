@@ -4,8 +4,8 @@
 // ao componente não prova que ele entra no CORPO. Aqui o corpo é assertado
 // direto.
 
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 
 import EditorPage from "@/app/formularios/[id]/page";
 import type { FormularioDetalhado, PerguntaDoEditor } from "@/lib/api";
@@ -161,10 +161,6 @@ function montar(form: FormularioDetalhado = formulario()) {
   vi.mocked(api.obterFormulario).mockResolvedValue(form);
   render(<EditorPage />);
 }
-
-beforeEach(() => {
-  vi.spyOn(window, "confirm").mockReturnValue(true);
-});
 
 afterEach(() => {
   cleanup();
@@ -399,6 +395,8 @@ describe("as guardas da condicional", () => {
     montar();
     const linha = (await screen.findByText("Data da sessão")).closest("div")!;
     fireEvent.click(within_(linha, "Excluir"));
+    const caixa = await screen.findByRole("dialog", { name: "Excluir a pergunta “Data da sessão”?" });
+    fireEvent.click(within(caixa).getByRole("button", { name: "Excluir pergunta" }));
 
     await waitFor(() => expect(api.apagarPergunta).toHaveBeenCalledWith("dep"));
   });
@@ -464,7 +462,8 @@ describe("a seção", () => {
     montar();
     const linha = (await screen.findByText("Foto")).closest("header")!;
     fireEvent.click(within_(linha, "Excluir"));
-    const texto = vi.mocked(window.confirm).mock.calls[0][0] as string;
+    const caixa = await screen.findByRole("dialog", { name: /Excluir a seção “Foto”/ });
+    const texto = caixa.textContent ?? "";
     expect(texto).toMatch(/NÃO são apagados/i);
     expect(texto).toContain("3 perguntas");
   });
