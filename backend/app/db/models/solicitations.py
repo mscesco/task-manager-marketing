@@ -189,10 +189,6 @@ class Solicitation(
     task_marked_by_user_id: Mapped[uuid.UUID | None] = mapped_column(
         PG_UUID(as_uuid=True), nullable=True
     )
-    #: Legado: marcacao de tarefa em texto livre, mantida como unico rastro
-    #: das solicitacoes antigas. O vinculo real e `task_id`.
-    task_ref: Mapped[str | None] = mapped_column(String(500), nullable=True)
-
     #: A tarefa que nasceu do pedido.
     task_id: Mapped[uuid.UUID | None] = mapped_column(
         PG_UUID(as_uuid=True), nullable=True

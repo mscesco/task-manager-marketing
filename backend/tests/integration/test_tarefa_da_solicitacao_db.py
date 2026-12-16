@@ -1,6 +1,6 @@
 """A solicitacao vira tarefa (`criar_tarefa`) ou se vincula a uma existente por id.
 
-`task_ref` (texto livre) continua: as marcacoes antigas moram nele.
+Marcar sem tarefa nao existe mais: o texto livre (`task_ref`) saiu em 16/12.
 """
 
 from __future__ import annotations
@@ -263,21 +263,18 @@ async def test_DESMARCAR_solta_o_vinculo(db) -> None:
     assert solta.task_created_at is None
 
 
-async def test_o_task_ref_de_TEXTO_continua_funcionando(db) -> None:
-    """`task_ref` de texto continua funcionando."""
+async def test_marcar_SEM_tarefa_e_recusado(db) -> None:
+    """Marcar exige a tarefa ligada; sem ela, nada muda na solicitacao."""
     ws, pedido, raiz, ctx = await _cena(db)
     with acting_as(**ctx):
         async with UnitOfWork(db) as uow:
-            marcada = await SolicitationService(db).mark_task(
-                uow,
-                MarkTaskCommand(
-                    solicitation_id=pedido.id,
-                    created=True,
-                    task_ref="quadro do Design",
-                ),
-            )
-    assert marcada.task_ref == "quadro do Design"
-    assert marcada.task_id is None
+            with pytest.raises(BusinessRuleError):
+                await SolicitationService(db).mark_task(
+                    uow, MarkTaskCommand(solicitation_id=pedido.id, created=True)
+                )
+    await db.refresh(pedido)
+    assert pedido.task_created_at is None
+    assert pedido.task_id is None
 
 
 # ==========================================================
@@ -314,18 +311,3 @@ async def test_tarefa_APAGADA_some_dos_titulos(db) -> None:
 
         titulos = await svc.titulos_das_tarefas([pedido])
     assert titulos == {}
-
-
-async def test_so_marcar_nao_apaga_o_vinculo_que_ja_existe(db) -> None:
-    """"So marcar" sem `task_id` nao apaga o vinculo por id que ja existe."""
-    ws, pedido, raiz, ctx = await _cena(db)
-    with acting_as(**ctx):
-        async with UnitOfWork(db) as uow:
-            _, tarefa = await SolicitationService(db).criar_tarefa(
-                uow, CriarTarefaCommand(solicitation_id=pedido.id)
-            )
-        async with UnitOfWork(db) as uow:
-            marcado = await SolicitationService(db).mark_task(
-                uow, MarkTaskCommand(solicitation_id=pedido.id, created=True, task_ref="feito")
-            )
-    assert marcado.task_id == tarefa.id

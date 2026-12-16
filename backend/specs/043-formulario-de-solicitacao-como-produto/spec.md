@@ -179,6 +179,10 @@ o índice **não** muda (o campo é o mesmo), mas a tela precisa dizer os cinco.
 `solicitation.task_id` FK de verdade, e o botão "Criar tarefa a partir desta
 solicitação" pré-preenche título e descrição com o `summary` e as respostas.
 
+> **Revogado em 16/12/2026:** o `task_ref` saiu (migration 0042), e marcar passou
+> a exigir a tarefa ligada. As marcações antigas sem tarefa (37 em produção)
+> continuam marcadas, só com a data (`task_created_at`).
+
 ⚠️ **O `task_ref` DE TEXTO NÃO É APAGADO.** Ele continua na tabela e continua
 aparecendo **quando não há `task_id`** — é o histórico de quem colou um link à
 mão. Migrar por adivinhação (tentar casar URL com id) é o tipo de conversão que

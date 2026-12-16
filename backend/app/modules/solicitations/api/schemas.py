@@ -93,8 +93,7 @@ class SolicitationResponse(BaseModel):
     reviewed_by_user_id: uuid.UUID | None
     reviewed_at: datetime | None
     task_created_at: datetime | None
-    task_ref: str | None
-    #: A tarefa vinculada. `None` nas marcacoes antigas, que so tem `task_ref`.
+    #: A tarefa vinculada. `None` nas marcacoes antigas, feitas sem tarefa.
     task_id: uuid.UUID | None = None
     created_at: datetime
 
@@ -118,7 +117,6 @@ class BatchItemResponse(BaseModel):
     review_note: str | None
     reviewed_at: datetime | None
     task_created_at: datetime | None
-    task_ref: str | None
     #: A tarefa vinculada; `task_title` e resolvido na hora, nao gravado.
     task_id: uuid.UUID | None = None
     task_title: str | None = None
@@ -178,9 +176,7 @@ class AndarRequest(BaseModel):
 
 class MarkTaskRequest(BaseModel):
     created: bool = True
-    # Legado (texto livre das marcacoes antigas); use `task_id`.
-    task_ref: str | None = Field(default=None, max_length=500)
-    #: A tarefa vinculada; conferida contra o workspace no servico.
+    #: A tarefa vinculada, obrigatoria para marcar; conferida contra o workspace no servico.
     task_id: uuid.UUID | None = None
 
 
