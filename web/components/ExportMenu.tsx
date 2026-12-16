@@ -1,15 +1,23 @@
 "use client";
 // "Exportar" da tela inicial: PDF é a impressão do navegador (o `@media print`
 // do `globals.css` ajusta a tela); a planilha vem de `GET /dashboard/export`
-// com os mesmos filtros da tela.
+// com os mesmos filtros da tela; "Tarefas…" abre a tela de exportação
+// personalizada (`/inicio/exportar`, Spec 070).
 
 import { useCallback, useState } from "react";
-import { ChevronDown, Download, FileSpreadsheet, FileText } from "lucide-react";
+import { ChevronDown, Download, FileSpreadsheet, FileText, ListChecks } from "lucide-react";
 import AnchoredPanel, { useAnchoredPanel } from "@/components/AnchoredPanel";
 import { useAvisar } from "@/components/Toasts";
 import type { ApiError } from "@/lib/api";
 
-export default function ExportMenu({ onSpreadsheet }: { onSpreadsheet: () => Promise<void> }) {
+export default function ExportMenu({
+  onSpreadsheet,
+  tasksHref,
+}: {
+  onSpreadsheet: () => Promise<void>;
+  /** A tela de exportação personalizada, já com os filtros do painel. */
+  tasksHref: string;
+}) {
   const avisar = useAvisar();
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -81,6 +89,18 @@ export default function ExportMenu({ onSpreadsheet }: { onSpreadsheet: () => Pro
                   <span className="text-xs text-ink-faint">números e tarefas, para mexer</span>
                 </span>
               </button>
+            </li>
+            <li className="border-t border-border">
+              <a
+                href={tasksHref}
+                className="flex w-full items-center gap-2.5 px-3 py-2 text-left text-md text-ink no-underline hover:bg-surface-2"
+              >
+                <ListChecks size={16} className="text-ink-faint" aria-hidden="true" />
+                <span className="flex flex-col">
+                  Tarefas…
+                  <span className="text-xs text-ink-faint">escolha as tarefas e os campos</span>
+                </span>
+              </a>
             </li>
           </ul>
         </AnchoredPanel>
